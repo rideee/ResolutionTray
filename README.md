@@ -2,32 +2,49 @@
 
 **English** | [Polski](README.pl.md)
 
-A small Windows system tray app for changing screen resolution and refresh rate with a single click.
+A small Windows system tray app for changing screen resolution and refresh rate. It also has a main window with details about your monitors and support for custom resolutions on NVIDIA graphics cards.
 
 ## Features
 
-- **Resolution list**: every mode the graphics driver reports. These are the same options you see in *Settings → System → Display*. The current resolution is checked, and clicking another one applies it right away.
-- **Keeps your refresh rate**: when you switch resolution, the current refresh rate stays if the new resolution supports it. If it doesn't, the highest available rate is used.
-- **Refresh rate submenu**: lists every refresh rate (Hz) available for the current resolution.
-- **Multi-monitor support**: each display gets its own submenu.
-- **Safe changes**: after each change, a "Keep these display settings?" dialog appears. If you don't confirm within 15 seconds, the previous mode is restored, just like in Windows. This protects you from a black screen. You can turn the dialog off in the menu.
-- **Starts with Windows**: autostart is enabled on first launch and can be toggled in the menu.
+- **Tray menu** (right-click): every resolution the graphics driver reports, the same ones you see in *Settings → System → Display*. Clicking a resolution applies it right away. Refresh rates are in a submenu.
+- **Main window** (double-click the tray icon):
+  - every connected monitor with its real name (read from EDID, e.g. "Odyssey G95C"), connector, exact refresh rate, native resolution, scaling, orientation and position on the desktop,
+  - a resolution list with aspect ratios, available refresh rates and labels (current, native, custom),
+  - refresh rate selection and an Apply button. Double-clicking a resolution applies it immediately.
+- **Custom resolutions** (NVIDIA): add any resolution up to your monitor's native one. It runs at the full refresh rate, e.g. 240 Hz (see [How custom resolutions work](#how-custom-resolutions-work)).
+- **Dark theme** (default), light theme, or follow the system theme. The theme applies to the window, the dialogs and the tray menu.
+- **Safe changes**: after each change, a "Keep these display settings?" dialog appears. If you don't confirm within 15 seconds, the previous mode is restored, just like in Windows.
+- **Starts with Windows**: on startup the app goes straight to the tray, without opening the window.
+- **Multi-monitor support**.
 - **Single file, no dependencies**: one small `.exe` that runs on any Windows 10/11 out of the box.
+
+> The app's interface is currently in Polish.
 
 ## Usage
 
-Right-click (or left-click) the monitor icon in the system tray to open the menu.
-
-| Menu item | What it does |
+| Action | Result |
 |---|---|
-| *Resolutions* | Click one to switch to it |
-| **Częstotliwość odświeżania** (refresh rate) | Pick a refresh rate for the current resolution |
-| **Pytaj o potwierdzenie zmian** | Turns the 15-second confirmation dialog on or off |
-| **Uruchamiaj razem z Windows** | Turns autostart on or off |
-| **Ustawienia ekranu Windows…** | Opens the Windows display settings |
-| **Zamknij** | Quits the app |
+| Right-click the tray icon | Menu with resolutions, refresh rates and settings |
+| Double-click the tray icon | Opens the main window |
+| Run the `.exe` again | Opens the window of the copy that is already running |
 
-> The app's interface is currently in Polish.
+## How custom resolutions work
+
+The NVIDIA driver keeps a list of resolutions it offers with GPU scaling in the registry (the `NV_Modes` value in the graphics card's key). In these modes the monitor keeps receiving its native signal (e.g. 5120×1440 @ 240 Hz) and the graphics card scales the image. That's why every mode on the list runs at the full refresh rate.
+
+ResolutionTray adds your resolutions to this list:
+
+1. Enter a width and height in the **Custom resolutions** tab (Własne rozdzielczości) and click **Add** (Dodaj).
+2. Click **Save to driver** (Zapisz w sterowniku). Windows asks for administrator rights.
+3. The new resolutions appear after the graphics driver restarts. The app can restart it for you: the screen goes black for a few seconds and open games may close. Restarting the computer also works.
+
+Notes:
+
+- A custom resolution can't be larger than the native one in either dimension, because the card can only scale the image down.
+- Before the first change, the original `NV_Modes` value is backed up to `%LOCALAPPDATA%\ResolutionTray\NV_Modes_backup.txt`.
+- The app only removes entries it added itself. It never touches the driver's default modes.
+- A driver update may reset the list. In that case, click **Save to driver** again.
+- AMD and Intel cards are not supported yet.
 
 ## Building
 
@@ -39,21 +56,28 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 This produces `bin\ResolutionTray.exe`. You can move it anywhere you like. The next time it starts, the app updates its own autostart path.
 
-## How it works
-
-- Display modes come from the WinAPI `EnumDisplaySettings`. The list skips interlaced modes, modes in a different color depth, and modes below 800×600, matching what Windows Settings shows.
-- Modes are applied with `ChangeDisplaySettingsEx`. Each mode is validated with `CDS_TEST` first, then applied and saved with `CDS_UPDATEREGISTRY`.
-- Autostart is a value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Settings are stored in `HKCU\Software\ResolutionTray`.
-
 ## Project structure
 
-- `src/Program.cs`: all of the code (WinAPI calls, tray menu, confirmation dialog, autostart)
-- `src/app.manifest`: per-monitor DPI awareness, so the icon and menu stay sharp when scaling is on
-- `build.ps1`: generates the icon (`src/app.ico`) and compiles the app
+| File | Contents |
+|---|---|
+| `src/Program.cs` | Entry point, single instance, command-line arguments |
+| `src/TrayApp.cs` | Tray icon and menu |
+| `src/MainForm.cs` | Main window |
+| `src/Display.cs` | Detecting monitors and modes, changing the mode |
+| `src/NvModes.cs` | Custom resolutions on NVIDIA (`NV_Modes`) |
+| `src/Theme.cs` | Dark and light themes, menu renderer |
+| `src/Controls.cs` | Themed controls (buttons, lists, cards) |
+| `src/Dialogs.cs` | Dialogs and the confirmation flow for mode changes |
+| `src/Settings.cs` | Settings and autostart |
+| `src/Native.cs` | WinAPI declarations |
+| `build.ps1` | Generates the icon and compiles the app |
+
+Settings are stored in `HKCU\Software\ResolutionTray`. Autostart is a value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
 ## Uninstalling
 
-1. Turn off **Uruchamiaj razem z Windows** in the menu.
-2. Close the app.
-3. Delete the `.exe`.
-4. Optionally, delete the `HKCU\Software\ResolutionTray` registry key.
+1. If you added custom resolutions, remove them in the **Custom resolutions** tab and click **Save to driver**.
+2. Turn off **Uruchamiaj razem z Windows** (start with Windows).
+3. Close the app (**Zamknij** in the menu).
+4. Delete the `.exe`.
+5. Optionally, delete the `HKCU\Software\ResolutionTray` registry key.

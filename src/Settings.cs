@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace ResolutionTray
+{
+    // Ustawienia aplikacji w HKCU\Software\ResolutionTray oraz autostart.
+    internal static class AppSettings
+    {
+        private const string KeyPath = @"Software\ResolutionTray";
+        private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string RunValueName = "ResolutionTray";
+
+        private static object Read(string name)
+        {
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(KeyPath))
+                return k == null ? null : k.GetValue(name);
+        }
+
+        private static int ReadInt(string name, int def)
+        {
+            object v = Read(name);
+            return v is int ? (int)v : def;
+        }
+
+        private static string ReadString(string name)
+        {
+            return Read(name) as string ?? "";
+        }
+
+        private static void Write(string name, object value, RegistryValueKind kind)
+        {
+            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(KeyPath))
+                k.SetValue(name, value, kind);
+        }
+
+        public static bool AskConfirmation
+        {
+            get { return ReadInt("AskConfirmation", 1) != 0; }
+            set { Write("AskConfirmation", value ? 1 : 0, RegistryValueKind.DWord); }
+        }
+
+        public static bool Initialized
+        {
+            get { return ReadInt("Initialized", 0) != 0; }
+            set { Write("Initialized", value ? 1 : 0, RegistryValueKind.DWord); }
+        }
+
+        public static ThemeMode Theme
+        {
+            get
+            {
+                int v = ReadInt("Theme", (int)ThemeMode.Dark);
+                return v >= 0 && v <= 2 ? (ThemeMode)v : ThemeMode.Dark;
+            }
+            set { Write("Theme", (int)value, RegistryValueKind.DWord); }
+        }
+
+        // Własne rozdzielczości wybrane przez użytkownika ("3840x1440").
+        public static List<string> CustomResolutions
+        {
+            get { return ParseList(ReadString("CustomResolutions")); }
+            set { Write("CustomResolutions", string.Join(";", value), RegistryValueKind.String); }
+        }
+
+        // Rozdzielczości, które ta aplikacja faktycznie dopisała do NV_Modes
+        // (tylko te może później usunąć - nigdy domyślnych trybów sterownika).
+        public static List<string> NvAddedModes
+        {
+            get { return ParseList(ReadString("NvAddedModes")); }
+            set { Write("NvAddedModes", string.Join(";", value), RegistryValueKind.String); }
+        }
+
+        public static List<string> ParseList(string s)
+        {
+            return s.Split(new[] { ';', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => x.Trim().ToLowerInvariant())
+                    .Where(IsResKey)
+                    .Distinct()
+                    .ToList();
+        }
+
+        public static bool IsResKey(string s)
+        {
+            int w, h;
+            return TryParseRes(s, out w, out h);
+        }
+
+        public static bool TryParseRes(string s, out int w, out int h)
+        {
+            w = h = 0;
+            string[] p = s.Split('x');
+            return p.Length == 2 && int.TryParse(p[0], out w) && int.TryParse(p[1], out h) && w > 0 && h > 0;
+        }
+
+        // ---------------------------------------------------------- Autostart
+
+        private static string RunCommand
+        {
+            get { return "\"" + Application.ExecutablePath + "\" --tray"; }
+        }
+
+        public static bool AutoStart
+        {
+            get
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKeyPath))
+                    return k != null && k.GetValue(RunValueName) != null;
+            }
+            set
+            {
+                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKeyPath))
+                {
+                    if (value) k.SetValue(RunValueName, RunCommand);
+                    else if (k.GetValue(RunValueName) != null) k.DeleteValue(RunValueName);
+                }
+            }
+        }
+
+        // Przy pierwszym uruchomieniu włącza autostart; później odświeża ścieżkę
+        // (gdyby .exe został przeniesiony).
+        public static void InitAutoStart()
+        {
+            if (!Initialized)
+            {
+                AutoStart = true;
+                Initialized = true;
+            }
+            else if (AutoStart)
+            {
+                AutoStart = true;
+            }
+        }
+    }
+}

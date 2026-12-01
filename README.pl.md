@@ -2,30 +2,47 @@
 
 [English](README.md) | **Polski**
 
-Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielczość ekranu i częstotliwość odświeżania jednym kliknięciem.
+Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielczość ekranu i częstotliwość odświeżania. Ma też okno główne ze szczegółami monitorów i obsługę własnych rozdzielczości na kartach NVIDIA.
 
 ## Funkcje
 
-- **Lista rozdzielczości**: wszystkie tryby, które zgłasza sterownik karty graficznej. To te same opcje co w *Ustawienia → System → Ekran*. Bieżąca rozdzielczość jest zaznaczona, a kliknięcie innej od razu ją włącza.
-- **Zachowuje odświeżanie**: po zmianie rozdzielczości obecne Hz zostają, jeśli nowa rozdzielczość je obsługuje. Jeśli nie, aplikacja wybiera najwyższe dostępne.
-- **Podmenu częstotliwości odświeżania**: wszystkie wartości Hz dostępne dla bieżącej rozdzielczości.
-- **Kilka monitorów**: każdy ekran ma własne podmenu.
-- **Bezpieczna zmiana**: po każdej zmianie pojawia się okno „Zachować te ustawienia ekranu?”. Jeśli nie potwierdzisz w ciągu 15 s, wraca poprzedni tryb, tak jak w Windows. To chroni przed czarnym ekranem. Okno można wyłączyć w menu.
-- **Start razem z Windows**: autostart włącza się przy pierwszym uruchomieniu i można go wyłączyć w menu.
+- **Menu w trayu** (prawy klik): wszystkie rozdzielczości, które zgłasza sterownik karty graficznej, czyli te same co w *Ustawienia → System → Ekran*. Kliknięcie od razu zmienia rozdzielczość, a odświeżanie wybierasz w podmenu.
+- **Okno główne** (dwuklik na ikonę):
+  - wszystkie podłączone monitory z prawdziwą nazwą (z EDID, np. „Odyssey G95C”), złączem, dokładnym odświeżaniem, natywną rozdzielczością, skalowaniem, orientacją i pozycją na pulpicie,
+  - lista rozdzielczości z proporcjami, dostępnymi Hz i oznaczeniami (bieżąca, natywna, własna),
+  - wybór częstotliwości odświeżania i przycisk „Zastosuj”. Dwuklik na rozdzielczość od razu ją ustawia.
+- **Własne rozdzielczości** (NVIDIA): dodajesz dowolną rozdzielczość do natywnej włącznie. Działa ona z pełnym odświeżaniem, np. 240 Hz (opis w sekcji [Jak działają własne rozdzielczości](#jak-działają-własne-rozdzielczości)).
+- **Ciemny motyw** (domyślny), jasny albo zgodny z systemem. Motyw obejmuje okno, okna dialogowe i menu w trayu.
+- **Bezpieczna zmiana**: po każdej zmianie pojawia się okno „Zachować te ustawienia ekranu?”. Jeśli nie potwierdzisz w ciągu 15 s, wraca poprzedni tryb, tak jak w Windows.
+- **Start razem z Windows**: przy starcie systemu aplikacja trafia od razu do traya, bez otwierania okna.
+- **Kilka monitorów**: obsługiwane.
 - **Jeden plik bez zależności**: mały `.exe`, który działa na każdym Windows 10/11 bez instalowania czegokolwiek.
 
 ## Użycie
 
-Kliknij prawym (albo lewym) przyciskiem ikonę monitora w zasobniku systemowym, żeby otworzyć menu.
-
-| Pozycja menu | Działanie |
+| Akcja | Działanie |
 |---|---|
-| *Rozdzielczości* | Kliknięcie przełącza na wybraną |
-| **Częstotliwość odświeżania** | Wybór Hz dla bieżącej rozdzielczości |
-| **Pytaj o potwierdzenie zmian** | Włącza lub wyłącza 15-sekundowe okno potwierdzenia |
-| **Uruchamiaj razem z Windows** | Włącza lub wyłącza autostart |
-| **Ustawienia ekranu Windows…** | Otwiera ustawienia ekranu Windows |
-| **Zamknij** | Zamyka aplikację |
+| Prawy klik na ikonę w trayu | Menu z rozdzielczościami, odświeżaniem i ustawieniami |
+| Dwuklik na ikonę w trayu | Otwiera okno główne |
+| Ponowne uruchomienie `.exe` | Otwiera okno już działającej kopii |
+
+## Jak działają własne rozdzielczości
+
+Sterownik NVIDIA trzyma w rejestrze (wartość `NV_Modes` w kluczu karty graficznej) listę rozdzielczości, które udostępnia ze skalowaniem przez GPU. W takich trybach monitor dalej dostaje swój natywny sygnał (np. 5120×1440 @ 240 Hz), a karta przeskalowuje obraz. Dlatego każdy tryb z tej listy ma pełne odświeżanie.
+
+ResolutionTray dopisuje Twoje rozdzielczości do tej listy:
+
+1. W zakładce **Własne rozdzielczości** wpisz szerokość i wysokość, a potem kliknij **Dodaj**.
+2. Kliknij **Zapisz w sterowniku**. Windows poprosi o uprawnienia administratora.
+3. Nowe rozdzielczości pojawią się po ponownym uruchomieniu sterownika. Aplikacja może zrobić to za Ciebie: ekran zgaśnie na kilka sekund, a otwarte gry mogą się zamknąć. Działa też restart komputera.
+
+Uwagi:
+
+- Własna rozdzielczość nie może być większa od natywnej w żadnym wymiarze, bo karta może obraz tylko pomniejszać.
+- Przed pierwszą zmianą oryginalna wartość `NV_Modes` jest zapisywana w `%LOCALAPPDATA%\ResolutionTray\NV_Modes_backup.txt`.
+- Aplikacja usuwa tylko wpisy, które sama dodała. Nigdy nie rusza domyślnych trybów sterownika.
+- Aktualizacja sterownika może wyczyścić listę. Wtedy kliknij ponownie **Zapisz w sterowniku**.
+- Karty AMD i Intel nie są jeszcze obsługiwane.
 
 ## Budowanie
 
@@ -37,21 +54,28 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 Wynik to `bin\ResolutionTray.exe`. Możesz go przenieść w dowolne miejsce. Przy następnym uruchomieniu aplikacja sama poprawi ścieżkę w autostarcie.
 
-## Jak to działa
-
-- Tryby ekranu pochodzą z WinAPI `EnumDisplaySettings`. Lista pomija tryby z przeplotem, tryby w innej głębi kolorów i tryby poniżej 800×600, tak jak Ustawienia Windows.
-- Tryby są ustawiane przez `ChangeDisplaySettingsEx`. Każdy tryb jest najpierw sprawdzany flagą `CDS_TEST`, a potem ustawiany i zapisywany z `CDS_UPDATEREGISTRY`.
-- Autostart to wartość w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Ustawienia aplikacji są zapisane w `HKCU\Software\ResolutionTray`.
-
 ## Struktura projektu
 
-- `src/Program.cs`: cały kod (wywołania WinAPI, menu w trayu, okno potwierdzenia, autostart)
-- `src/app.manifest`: obsługa DPI dla każdego monitora, żeby ikona i menu były ostre przy skalowaniu
-- `build.ps1`: generuje ikonę (`src/app.ico`) i kompiluje aplikację
+| Plik | Zawartość |
+|---|---|
+| `src/Program.cs` | Start, jedna kopia programu, argumenty |
+| `src/TrayApp.cs` | Ikona i menu w trayu |
+| `src/MainForm.cs` | Okno główne |
+| `src/Display.cs` | Wykrywanie monitorów i trybów, zmiana trybu |
+| `src/NvModes.cs` | Własne rozdzielczości na kartach NVIDIA (`NV_Modes`) |
+| `src/Theme.cs` | Motyw ciemny i jasny, wygląd menu |
+| `src/Controls.cs` | Kontrolki w kolorach motywu (przyciski, listy, karty) |
+| `src/Dialogs.cs` | Okna dialogowe i potwierdzanie zmiany trybu |
+| `src/Settings.cs` | Ustawienia i autostart |
+| `src/Native.cs` | Deklaracje WinAPI |
+| `build.ps1` | Generuje ikonę i kompiluje aplikację |
+
+Ustawienia są zapisane w `HKCU\Software\ResolutionTray`. Autostart to wartość w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
 ## Odinstalowanie
 
-1. Wyłącz w menu **Uruchamiaj razem z Windows**.
-2. Zamknij aplikację.
-3. Usuń plik `.exe`.
-4. Opcjonalnie usuń klucz rejestru `HKCU\Software\ResolutionTray`.
+1. Jeśli dodałeś własne rozdzielczości, usuń je w zakładce **Własne rozdzielczości** i kliknij **Zapisz w sterowniku**.
+2. Wyłącz w menu **Uruchamiaj razem z Windows**.
+3. Zamknij aplikację (**Zamknij** w menu).
+4. Usuń plik `.exe`.
+5. Opcjonalnie usuń klucz rejestru `HKCU\Software\ResolutionTray`.
