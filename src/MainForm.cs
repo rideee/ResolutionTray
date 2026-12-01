@@ -839,6 +839,16 @@ namespace ResolutionTray
 
             LinkText repo = new LinkText("github.com/rideee/ResolutionTray  \u2197");
             repo.Click += delegate { OpenUrl(RepoUrl); };
+            LinkText changes = new LinkText(L.T("Lista zmian i plany  \u2197", "Changelog and roadmap  \u2197"));
+            changes.Click += delegate { OpenUrl(RepoUrl + (L.IsPolish ? "/blob/main/CHANGELOG.pl.md" : "/blob/main/CHANGELOG.md")); };
+            FlowLayoutPanel links = new FlowLayoutPanel();
+            links.BackColor = Theme.Current.Card;
+            links.WrapContents = false;
+            links.Height = S(26);
+            repo.Margin = new Padding(0, 0, S(24), 0);
+            changes.Margin = Padding.Empty;
+            links.Controls.Add(repo);
+            links.Controls.Add(changes);
 
             return ScrollStack(
                 ArticleCard(AppInfo.Name + " " + Version,
@@ -846,7 +856,7 @@ namespace ResolutionTray
                         "Wystarczy prawy klik na ikonę przy zegarze i wybór z listy - bez szukania w Ustawieniach Windows.",
                         "A display manager that lives in the system tray: quick resolution and refresh rate switching, always at your monitor's full refresh rate. " +
                         "Just right-click the icon next to the clock and pick from the list - no digging through Windows Settings."),
-                    repo),
+                    links),
                 ArticleCard(L.T("Zamysł", "The idea"),
                     L.T("• Szybko: wszystkie tryby, które obsługuje sterownik, są pod ręką w menu traya. Ulubione rozdzielczości skracają listę do tego, czego naprawdę używasz.\n" +
                         "• Zawsze pełne odświeżanie: monitor dostaje cały czas swój natywny sygnał (np. 5120 × 1440 @ 240 Hz), a zmienia się tylko rozdzielczość pulpitu. " +

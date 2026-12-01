@@ -121,6 +121,10 @@ Uwagi:
 - Aktualizacja sterownika może wyczyścić listę. Wtedy kliknij ponownie **Zapisz w sterowniku**.
 - Karty AMD i Intel nie są jeszcze obsługiwane w zakresie własnych rozdzielczości. Cała reszta (zmiana trybów, natywny sygnał, ulubione, skróty, nakładka) działa na każdej karcie.
 
+## Lista zmian i plany
+
+Co zmieniło się w każdej wersji i co jest planowane, znajdziesz w [CHANGELOG.pl.md](CHANGELOG.pl.md).
+
 ## Wymagania
 
 - Windows 10 albo 11.

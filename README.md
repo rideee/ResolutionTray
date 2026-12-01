@@ -121,6 +121,10 @@ Notes:
 - A driver update may reset the list. In that case, click **Save to driver** again.
 - AMD and Intel cards are not supported for custom resolutions yet. Everything else (switching modes, the native signal, favorites, hotkeys, the overlay) works on any graphics card.
 
+## Changelog and roadmap
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version and what is planned next.
+
 ## Requirements
 
 - Windows 10 or 11.
