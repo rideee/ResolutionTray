@@ -104,11 +104,11 @@ namespace ResolutionTray
             set { Write("Hotkeys", string.Join(";", value.Select(b => b.Serialize())), RegistryValueKind.String); }
         }
 
-        // Skrót otwierający nakładkę z ulubionymi: "mods|vk" (domyślnie Ctrl + Alt + Spacja, "0|0" = wyłączony).
+        // Skrót otwierający nakładkę z ulubionymi: "mods|vk" (domyślnie Win + `, "0|0" = wyłączony).
         public static void GetOverlayHotkey(out int mods, out int vk)
         {
-            mods = HotkeyBinding.MOD_CONTROL | HotkeyBinding.MOD_ALT;
-            vk = 0x20;
+            mods = HotkeyBinding.MOD_WIN;
+            vk = 0xC0;   // klawisz ` (VK_OEM_3)
             string[] p = ReadString("OverlayHotkey").Split('|');
             int m, v;
             if (p.Length == 2 && int.TryParse(p[0], out m) && int.TryParse(p[1], out v)) { mods = m; vk = v; }

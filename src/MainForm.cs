@@ -905,10 +905,10 @@ namespace ResolutionTray
                         "If a hotkey shows Taken by another app, pick a different combination."),
                     null),
                 ArticleCard(L.T("Nakładka z ulubionymi", "Favorites overlay"),
-                    L.T("Naciśnij skrót nakładki (domyślnie Ctrl + Alt + Spacja) albo wybierz ją z menu w trayu. Na środku ekranu pojawią się kafelki z ulubionymi " +
+                    L.T("Naciśnij skrót nakładki (domyślnie Win + `) albo wybierz ją z menu w trayu. Na środku ekranu pojawią się kafelki z ulubionymi " +
                         "rozdzielczościami i natywną rozdzielczością monitora. Wybierz kafelek myszą, strzałkami albo Tab i zatwierdź Enterem - albo naciśnij jego numer (1-9). " +
                         "Esc albo kliknięcie obok zamyka nakładkę. Skrót zmienisz w sekcji „Skróty klawiszowe”.",
-                        "Press the overlay hotkey (Ctrl + Alt + Space by default) or pick it from the tray menu. Tiles with your favorite resolutions and the monitor's native " +
+                        "Press the overlay hotkey (Win + ` by default) or pick it from the tray menu. Tiles with your favorite resolutions and the monitor's native " +
                         "resolution appear in the middle of the screen. Pick a tile with the mouse, the arrows or Tab and confirm with Enter - or press its number (1-9). " +
                         "Esc or a click outside closes the overlay. Change the hotkey in the Hotkeys section."),
                     null),
