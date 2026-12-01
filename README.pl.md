@@ -7,6 +7,7 @@ Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielcz
 <p align="center">
   <img src="docs/screenshots/pl/displays.png" alt="Okno główne - ekran Monitory" width="860">
 </p>
+
 ## Pobieranie i instalacja
 
 Nie musisz niczego budować. Gotowy plik `.exe` jest dołączony do każdego [wydania (release)](https://github.com/rideee/ResolutionTray/releases/latest).

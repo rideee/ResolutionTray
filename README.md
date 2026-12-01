@@ -7,6 +7,7 @@ A small Windows system tray app for changing screen resolution and refresh rate.
 <p align="center">
   <img src="docs/screenshots/en/displays.png" alt="Main window - Displays screen" width="860">
 </p>
+
 ## Download and install
 
 You don't need to build anything. A ready-to-run `.exe` is attached to every [release](https://github.com/rideee/ResolutionTray/releases/latest).
