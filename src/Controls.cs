@@ -393,14 +393,17 @@ namespace ResolutionTray
     internal sealed class NavItem : ThemedControl
     {
         public readonly NavIcon Icon;
+        public string Badge;          // np. "NVIDIA" - funkcja tylko dla określonych kart
         private bool _selected;
+
+        public static readonly Color NvidiaGreen = Color.FromArgb(0x76, 0xB9, 0x00);
 
         public NavItem(string text, NavIcon icon)
         {
             Text = text;
             Icon = icon;
             Font = Theme.SemiBold(10f);
-            Size = new Size(Theme.S(196), Theme.S(42));
+            Size = new Size(Theme.S(258), Theme.S(42));
         }
 
         public bool Selected
@@ -422,7 +425,15 @@ namespace ResolutionTray
             Color fg = _selected ? (p.IsDark ? p.AccentHover : p.Accent) : p.Text;
             Color icon = _selected ? fg : p.TextMuted;
             DrawIcon(g, Icon, new RectangleF(Theme.S(16), (Height - Theme.S(18)) / 2f, Theme.S(18), Theme.S(18)), icon);
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(Theme.S(46), 0, Width - Theme.S(50), Height), fg, fill,
+            int textRight = Width - Theme.S(8);
+            if (!string.IsNullOrEmpty(Badge))
+            {
+                Size bs = TextRenderer.MeasureText(g, Badge, Theme.UiFont(7.5f, FontStyle.Bold), Size.Empty, TextFormatFlags.NoPadding);
+                int bw = bs.Width + Theme.S(14);
+                Theme.DrawPill(g, Badge, Width - bw - Theme.S(8), Height / 2, NvidiaGreen, Color.Black);
+                textRight = Width - bw - Theme.S(14);
+            }
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(Theme.S(46), 0, textRight - Theme.S(46), Height), fg, fill,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
         }
 

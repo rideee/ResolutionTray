@@ -14,10 +14,11 @@ A small Windows system tray app for changing screen resolution and refresh rate.
 - **Favorites**: click the heart next to a resolution. When you have at least one favorite, the tray menu shows only your favorites and the monitor's native resolution (the rest are in an "All resolutions" submenu). You can turn this off in Options.
 - **Side menu** in the main window with Displays, Custom resolutions, Options, About and Help screens.
 - **Hotkeys**: bind a global key combination (e.g. Ctrl + Alt + 1) to a specific resolution and refresh rate. Works system-wide, including in games. One click assigns Ctrl + Alt + 1…9 to your favorites.
+- **Favorites overlay**: press a hotkey (Ctrl + Alt + Space by default, configurable) to show your favorite resolutions as tiles in the middle of the screen, always on top. Each tile shows the resolution, aspect ratio, megapixels and pixel count. Pick with the mouse, arrow keys or Tab and Enter, or press the tile number (1-9). Esc closes it.
 - **Hardware screen**: monitor details read from EDID (manufacturer, model, serial number, manufacture date, physical size), graphics card (driver version, VRAM, PCI ID) and Windows version, with a Copy to clipboard button.
 - **Configuration export/import**: save all settings, favorites, hotkeys and custom resolutions to a JSON file and restore them later.
 - **English and Polish**: English by default; Polish when Windows is set to Polish. You can also pick the language in Options.
-- **Custom resolutions** (NVIDIA): add any resolution up to your monitor's native one. It runs at the full refresh rate, e.g. 240 Hz (see [How custom resolutions work](#how-custom-resolutions-work)).
+- **Custom resolutions** (**NVIDIA only**): add any resolution up to your monitor's native one. It runs at the full refresh rate, e.g. 240 Hz (see [How custom resolutions work](#how-custom-resolutions-work-nvidia-only)).
 - **Dark theme** (default), light theme, or follow the system theme. The theme applies to the window, the dialogs and the tray menu.
 - **Safe changes**: after each change, a "Keep these display settings?" dialog appears. If you don't confirm within 15 seconds, the previous mode is restored, just like in Windows.
 - **Starts with Windows**: on startup the app goes straight to the tray, without opening the window.
@@ -40,7 +41,7 @@ How it works: the app uses the Windows DisplayConfig API (`SetDisplayConfig`). I
 
 You can choose how the image is scaled: **keep aspect ratio** (black bars), **stretch**, or **center** (no scaling). The main window shows both the desktop resolution and the actual signal sent to the monitor.
 
-## How custom resolutions work
+## How custom resolutions work (NVIDIA only)
 
 The NVIDIA driver only accepts desktop resolutions from its own list of modes, which it keeps in the registry (the `NV_Modes` value in the graphics card's key). ResolutionTray adds your resolutions to this list. Combined with the **always native signal** option, they run at the full refresh rate.
 
@@ -74,6 +75,7 @@ This produces `bin\ResolutionTray.exe`. You can move it anywhere you like. The n
 | `src/TrayApp.cs` | Tray icon and menu |
 | `src/MainForm.cs` | Main window: navigation, Displays, Custom resolutions, Options, About, Help |
 | `src/MainForm.Pages.cs` | Hotkeys and Hardware screens, configuration export/import |
+| `src/Overlay.cs` | Favorites overlay (tiles, keyboard and mouse navigation) |
 | `src/Hotkeys.cs` | Global hotkeys (RegisterHotKey), hotkey field and list |
 | `src/SystemInfo.cs` | Graphics card info (WMI, registry), EDID parsing, Windows version |
 | `src/ConfigFile.cs` | Configuration export/import (JSON) |

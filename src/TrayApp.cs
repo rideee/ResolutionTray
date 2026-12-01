@@ -44,6 +44,7 @@ namespace ResolutionTray
 
             // Globalne skróty klawiszowe.
             HotkeyManager.Triggered += OnHotkey;
+            HotkeyManager.OverlayTriggered += ShowOverlay;
             HotkeyManager.Init();
 
             // Druga kopia programu (np. ponowne uruchomienie .exe) prosi o pokazanie okna.
@@ -86,6 +87,15 @@ namespace ResolutionTray
             }
             _main.Activate();
             _main.BringToFront();
+        }
+
+        // Nakładka z ulubionymi (skrót albo menu).
+        public void ShowOverlay()
+        {
+            OverlayForm.Toggle((d, w, h, hz) =>
+            {
+                _invoker.BeginInvoke((MethodInvoker)delegate { ModeChanger.Change(null, d, w, h, hz); UpdateTooltip(); });
+            });
         }
 
         private void OnHotkey(HotkeyBinding b)
@@ -153,6 +163,9 @@ namespace ResolutionTray
             ToolStripMenuItem open = Item(L.T("Otwórz ", "Open ") + AppInfo.Name, delegate { ShowMain(); });
             open.Font = Theme.UiFont(9.75f, FontStyle.Bold);
             _menu.Items.Add(open);
+            string ovKey = AppSettings.OverlayHotkeyText;
+            _menu.Items.Add(Item(L.T("Nakładka z ulubionymi", "Favorites overlay") + (ovKey.Length > 0 ? "   (" + ovKey + ")" : ""),
+                delegate { _invoker.BeginInvoke((MethodInvoker)ShowOverlay); }));
             _menu.Items.Add(new ToolStripSeparator());
 
             List<DisplayInfo> displays = DisplayManager.GetDisplays();
@@ -283,6 +296,7 @@ namespace ResolutionTray
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             Theme.Changed -= OnThemeChanged;
             HotkeyManager.Triggered -= OnHotkey;
+            HotkeyManager.OverlayTriggered -= ShowOverlay;
             HotkeyManager.Shutdown();
             if (_showWait != null) _showWait.Unregister(null);
             if (_main != null && !_main.IsDisposed) _main.Close();

@@ -69,8 +69,8 @@ namespace ResolutionTray
             AutoScaleMode = AutoScaleMode.None;
             Font = Theme.UiFont(9.75f);
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(S(1260), S(920));
-            MinimumSize = new Size(S(1120), S(740));
+            Size = new Size(S(1300), S(920));
+            MinimumSize = new Size(S(1160), S(740));
             DoubleBuffered = true;
 
             LoadData();
@@ -224,7 +224,7 @@ namespace ResolutionTray
             Palette p = Theme.Current;
             Panel nav = new BufferedPanel();
             nav.Dock = DockStyle.Left;
-            nav.Width = S(236);
+            nav.Width = S(298);
             nav.BackColor = p.Surface;
             string gpu = string.Join(", ", _displays.Select(d => d.AdapterName).Distinct());
             nav.Paint += (s, e) =>
@@ -243,7 +243,7 @@ namespace ResolutionTray
             int y = S(88);
             AddNavItem(nav, L.T("Monitory", "Displays"), NavIcon.Displays, Page.Displays, ref y);
             AddNavItem(nav, L.T("Skróty klawiszowe", "Hotkeys"), NavIcon.Hotkeys, Page.Hotkeys, ref y);
-            AddNavItem(nav, L.T("Własne rozdzielczości", "Custom resolutions"), NavIcon.Custom, Page.Custom, ref y);
+            AddNavItem(nav, L.T("Własne rozdzielczości", "Custom resolutions"), NavIcon.Custom, Page.Custom, ref y).Badge = "NVIDIA";
             AddNavItem(nav, L.T("Sprzęt", "Hardware"), NavIcon.Hardware, Page.Hardware, ref y);
             y += S(14);
             AddNavItem(nav, L.T("Opcje", "Options"), NavIcon.Options, Page.Options, ref y);
@@ -252,7 +252,7 @@ namespace ResolutionTray
             return nav;
         }
 
-        private void AddNavItem(Control nav, string text, NavIcon icon, Page page, ref int y)
+        private NavItem AddNavItem(Control nav, string text, NavIcon icon, Page page, ref int y)
         {
             NavItem item = new NavItem(text, icon);
             item.Location = new Point(S(20), y);
@@ -260,6 +260,7 @@ namespace ResolutionTray
             item.Click += delegate { if (_page != page) { _page = page; Later(BuildUi); } };
             nav.Controls.Add(item);
             y += item.Height + S(4);
+            return item;
         }
 
         private Control BuildContent()
@@ -270,13 +271,15 @@ namespace ResolutionTray
             content.BackColor = p.Background;
             content.Padding = new Padding(S(28), S(20), S(28), S(24));
 
-            string title, subtitle;
+            string title, subtitle, badge = null;
             Control body;
             switch (_page)
             {
                 case Page.Custom:
                     title = L.T("Własne rozdzielczości", "Custom resolutions");
-                    subtitle = L.T("Dodaj rozdzielczości, których sterownik nie ma na swojej liście", "Add resolutions that are not on the driver's list");
+                    subtitle = L.T("Tylko karty graficzne NVIDIA  \u00B7  dodaj rozdzielczości, których sterownik nie ma na swojej liście",
+                                   "NVIDIA graphics cards only  \u00B7  add resolutions that are not on the driver's list");
+                    badge = L.T("TYLKO NVIDIA", "NVIDIA ONLY");
                     body = Surface(BuildCustomPage());
                     break;
                 case Page.Hotkeys:
@@ -317,6 +320,11 @@ namespace ResolutionTray
             header.Paint += (s, e) =>
             {
                 TextRenderer.DrawText(e.Graphics, title, Theme.SemiBold(17f), new Point(-S(2), 0), p.Text, p.Background);
+                if (badge != null)
+                {
+                    int tw = TextRenderer.MeasureText(e.Graphics, title, Theme.SemiBold(17f), Size.Empty, TextFormatFlags.NoPadding).Width;
+                    Theme.DrawPill(e.Graphics, badge, tw + S(14), S(18), NavItem.NvidiaGreen, Color.Black);
+                }
                 TextRenderer.DrawText(e.Graphics, subtitle, Theme.UiFont(9.5f), new Point(0, S(38)), p.TextMuted, p.Background);
             };
 
@@ -896,6 +904,14 @@ namespace ResolutionTray
                         "Hotkeys work system-wide, including in games. The Ctrl + Alt + 1…9 for favorites button assigns hotkeys to all favorites at once. " +
                         "If a hotkey shows Taken by another app, pick a different combination."),
                     null),
+                ArticleCard(L.T("Nakładka z ulubionymi", "Favorites overlay"),
+                    L.T("Naciśnij skrót nakładki (domyślnie Ctrl + Alt + Spacja) albo wybierz ją z menu w trayu. Na środku ekranu pojawią się kafelki z ulubionymi " +
+                        "rozdzielczościami i natywną rozdzielczością monitora. Wybierz kafelek myszą, strzałkami albo Tab i zatwierdź Enterem - albo naciśnij jego numer (1-9). " +
+                        "Esc albo kliknięcie obok zamyka nakładkę. Skrót zmienisz w sekcji „Skróty klawiszowe”.",
+                        "Press the overlay hotkey (Ctrl + Alt + Space by default) or pick it from the tray menu. Tiles with your favorite resolutions and the monitor's native " +
+                        "resolution appear in the middle of the screen. Pick a tile with the mouse, the arrows or Tab and confirm with Enter - or press its number (1-9). " +
+                        "Esc or a click outside closes the overlay. Change the hotkey in the Hotkeys section."),
+                    null),
                 ArticleCard(L.T("Kopia konfiguracji", "Configuration backup"),
                     L.T("W Opcjach, w sekcji „Konfiguracja”, możesz wyeksportować wszystkie ustawienia, ulubione, skróty i własne rozdzielczości do pliku JSON " +
                         "i wczytać je później, np. po reinstalacji Windows albo na innym komputerze. Po imporcie własne rozdzielczości zapisz w sterowniku.",
@@ -909,10 +925,12 @@ namespace ResolutionTray
                         "In Displays, the Signal to monitor field shows what the monitor actually receives. You can also set the scaling style (aspect, stretch, center) in Options."),
                     null),
                 ArticleCard(L.T("Własne rozdzielczości (NVIDIA)", "Custom resolutions (NVIDIA)"),
-                    L.T("1. W sekcji „Własne rozdzielczości” wpisz szerokość i wysokość, kliknij „Dodaj”.\n" +
+                    L.T("Tylko karty graficzne NVIDIA.\n" +
+                        "1. W sekcji „Własne rozdzielczości” wpisz szerokość i wysokość, kliknij „Dodaj”.\n" +
                         "2. Kliknij „Zapisz w sterowniku” i zgódź się na uprawnienia administratora.\n" +
                         "3. Wybierz „Zapisz i uruchom ponownie sterownik” - ekran zgaśnie na kilka sekund.\n" +
                         "Rozdzielczość nie może być większa od natywnej. Po aktualizacji sterownika lista może się wyczyścić - wtedy zapisz ją ponownie.",
+                        "NVIDIA graphics cards only.\n" +
                         "1. In Custom resolutions, enter a width and height and click Add.\n" +
                         "2. Click Save to driver and allow administrator rights.\n" +
                         "3. Choose Save and restart driver - the screen goes black for a few seconds.\n" +

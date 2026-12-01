@@ -76,6 +76,7 @@ namespace ResolutionTray
                 case Keys.Next: return "PgDn";
                 case Keys.Return: return "Enter";
                 case Keys.Back: return "Backspace";
+                case Keys.Space: return L.T("Spacja", "Space");
                 default: return k.ToString();
             }
         }
@@ -103,8 +104,11 @@ namespace ResolutionTray
         private static readonly List<HotkeyBinding> _registered = new List<HotkeyBinding>();
         private static readonly HashSet<string> _failed = new HashSet<string>();
         private static bool _suspended;
+        private static bool _overlayFailed;
+        private const int OverlayId = 1000;
 
         public static event Action<HotkeyBinding> Triggered;
+        public static event Action OverlayTriggered;
 
         public static void Init()
         {
@@ -125,6 +129,7 @@ namespace ResolutionTray
             if (_window == null) return;
             for (int i = 0; i < _registered.Count; i++) UnregisterHotKey(_window.Handle, i + 1);
             _registered.Clear();
+            UnregisterHotKey(_window.Handle, OverlayId);
         }
 
         // Ponowna rejestracja wszystkich skrótów z ustawień.
@@ -133,7 +138,11 @@ namespace ResolutionTray
             if (_window == null) return;
             UnregisterAll();
             _failed.Clear();
+            _overlayFailed = false;
             if (_suspended) return;
+            int om, ov;
+            AppSettings.GetOverlayHotkey(out om, out ov);
+            if (ov != 0 && !RegisterHotKey(_window.Handle, OverlayId, om | MOD_NOREPEAT, ov)) _overlayFailed = true;
             foreach (HotkeyBinding b in AppSettings.Hotkeys)
             {
                 _registered.Add(b);
@@ -147,9 +156,16 @@ namespace ResolutionTray
 
         public static bool IsActive { get { return _window != null; } }
         public static bool IsFailed(HotkeyBinding b) { return _failed.Contains(b.Id); }
+        public static bool IsOverlayFailed { get { return _overlayFailed; } }
 
         private static void OnHotkey(int id)
         {
+            if (id == OverlayId)
+            {
+                Action o = OverlayTriggered;
+                if (o != null) o();
+                return;
+            }
             if (id < 1 || id > _registered.Count) return;
             Action<HotkeyBinding> h = Triggered;
             if (h != null) h(_registered[id - 1]);
@@ -283,11 +299,39 @@ namespace ResolutionTray
     {
         private static Font CapFont { get { return Theme.SemiBold(8.75f); } }
 
+        private static bool IsArrow(string s)
+        {
+            return s == "\u2190" || s == "\u2191" || s == "\u2192" || s == "\u2193";
+        }
+
+        private static int CapWidth(Graphics g, string s)
+        {
+            if (IsArrow(s)) return Theme.S(26);
+            return TextRenderer.MeasureText(g, s, CapFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(16);
+        }
+
+        // Strzałki rysowane wektorowo (znak "↑" bywa zastępowany kolorową czcionką emoji).
+        private static void DrawArrow(Graphics g, string s, RectangleF r, Color c)
+        {
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, l = Theme.Sf(5f), hd = Theme.Sf(3f);
+            float angle = s == "\u2192" ? 0 : s == "\u2193" ? 90 : s == "\u2190" ? 180 : 270;
+            GraphicsState st = g.Save();
+            g.TranslateTransform(cx, cy);
+            g.RotateTransform(angle);
+            using (Pen pen = new Pen(c, Theme.Sf(1.6f)))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round; pen.LineJoin = LineJoin.Round;
+                g.DrawLine(pen, -l, 0, l, 0);
+                g.DrawLines(pen, new[] { new PointF(l - hd, -hd), new PointF(l, 0), new PointF(l - hd, hd) });
+            }
+            g.Restore(st);
+        }
+
         public static int Measure(Graphics g, string[] parts)
         {
             int w = 0;
             foreach (string s in parts)
-                w += TextRenderer.MeasureText(g, s, CapFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(16) + Theme.S(4);
+                w += CapWidth(g, s) + Theme.S(4);
             return Math.Max(0, w - Theme.S(4));
         }
 
@@ -299,14 +343,15 @@ namespace ResolutionTray
             g.SmoothingMode = SmoothingMode.AntiAlias;
             foreach (string s in parts)
             {
-                int w = TextRenderer.MeasureText(g, s, CapFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(16);
+                int w = CapWidth(g, s);
                 RectangleF r = new RectangleF(x + 0.5f, centerY - h / 2f + 0.5f, w - 1, h - 1);
                 Color fill = p.IsDark ? Theme.Blend(p.Card, Color.White, 0.08f) : Color.White;
                 Theme.FillRound(g, fill, r, Theme.S(5));
                 Theme.DrawRound(g, p.Border, r, Theme.S(5), 1f);
                 using (Pen pen = new Pen(Theme.Blend(p.Border, Color.Black, p.IsDark ? 0.3f : 0.1f), Theme.Sf(1.5f)))
                     g.DrawLine(pen, r.X + Theme.S(4), r.Bottom, r.Right - Theme.S(4), r.Bottom);
-                TextRenderer.DrawText(g, s, CapFont, Rectangle.Round(r), p.Text, fill,
+                if (IsArrow(s)) DrawArrow(g, s, r, p.Text);
+                else TextRenderer.DrawText(g, s, CapFont, Rectangle.Round(r), p.Text, fill,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
                 x += w + Theme.S(4);
             }

@@ -104,6 +104,31 @@ namespace ResolutionTray
             set { Write("Hotkeys", string.Join(";", value.Select(b => b.Serialize())), RegistryValueKind.String); }
         }
 
+        // Skrót otwierający nakładkę z ulubionymi: "mods|vk" (domyślnie Ctrl + Alt + Spacja, "0|0" = wyłączony).
+        public static void GetOverlayHotkey(out int mods, out int vk)
+        {
+            mods = HotkeyBinding.MOD_CONTROL | HotkeyBinding.MOD_ALT;
+            vk = 0x20;
+            string[] p = ReadString("OverlayHotkey").Split('|');
+            int m, v;
+            if (p.Length == 2 && int.TryParse(p[0], out m) && int.TryParse(p[1], out v)) { mods = m; vk = v; }
+        }
+
+        public static void SetOverlayHotkey(int mods, int vk)
+        {
+            Write("OverlayHotkey", mods + "|" + vk, RegistryValueKind.String);
+        }
+
+        public static string OverlayHotkeyText
+        {
+            get
+            {
+                int m, v;
+                GetOverlayHotkey(out m, out v);
+                return v == 0 ? "" : string.Join(" + ", HotkeyBinding.KeyNames(m, v));
+            }
+        }
+
         // Wszystkie wartości ustawień (do eksportu konfiguracji).
         public static Dictionary<string, object> ReadAll()
         {

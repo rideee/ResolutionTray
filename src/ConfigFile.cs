@@ -15,7 +15,7 @@ namespace ResolutionTray
         // Ustawienia, które przenosimy między komputerami. Pomijamy stan tej maszyny
         // (Initialized, NvAddedModes - lista wpisów faktycznie dopisanych do sterownika).
         private static readonly string[] IntKeys = { "AskConfirmation", "ConfirmSeconds", "GpuScaling", "ScalingMode", "Theme", "Language", "TrayFavoritesOnly" };
-        private static readonly string[] StringKeys = { "CustomResolutions", "Favorites", "Hotkeys" };
+        private static readonly string[] StringKeys = { "CustomResolutions", "Favorites", "Hotkeys", "OverlayHotkey" };
 
         public static void Export(string path)
         {
@@ -31,6 +31,9 @@ namespace ResolutionTray
             settings["CustomResolutions"] = string.Join(";", AppSettings.CustomResolutions);
             settings["Favorites"] = string.Join(";", AppSettings.Favorites);
             settings["Hotkeys"] = string.Join(";", AppSettings.Hotkeys.Select(b => b.Serialize()));
+            int om, ov;
+            AppSettings.GetOverlayHotkey(out om, out ov);
+            settings["OverlayHotkey"] = om + "|" + ov;
 
             Dictionary<string, object> root = new Dictionary<string, object>();
             root["format"] = Format;
@@ -82,6 +85,12 @@ namespace ResolutionTray
         // Odrzuca niepoprawne wpisy (np. ręcznie edytowany plik).
         private static string Sanitize(string key, string value)
         {
+            if (key == "OverlayHotkey")
+            {
+                string[] p = value.Split('|');
+                int m, v;
+                return p.Length == 2 && int.TryParse(p[0], out m) && int.TryParse(p[1], out v) ? m + "|" + v : "";
+            }
             if (key == "Hotkeys")
                 return string.Join(";", value.Split(';').Select(HotkeyBinding.Parse).Where(b => b != null).Select(b => b.Serialize()));
             return string.Join(";", AppSettings.ParseList(value));

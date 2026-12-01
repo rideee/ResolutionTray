@@ -14,10 +14,11 @@ Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielcz
 - **Ulubione**: kliknij serduszko przy rozdzielczości. Gdy masz co najmniej jedną ulubioną, menu w trayu pokazuje tylko ulubione i natywną rozdzielczość monitora (reszta jest w podmenu „Wszystkie rozdzielczości”). Można to wyłączyć w Opcjach.
 - **Menu boczne** w oknie głównym z ekranami: Monitory, Własne rozdzielczości, Opcje, Info i Pomoc.
 - **Skróty klawiszowe**: przypisz globalną kombinację klawiszy (np. Ctrl + Alt + 1) do konkretnej rozdzielczości i odświeżania. Działa w całym systemie, także w grach. Jednym kliknięciem przypiszesz Ctrl + Alt + 1…9 do ulubionych.
+- **Nakładka z ulubionymi**: skrót (domyślnie Ctrl + Alt + Spacja, do zmiany) pokazuje ulubione rozdzielczości jako kafelki na środku ekranu, zawsze na wierzchu. Każdy kafelek podaje rozdzielczość, proporcje, megapiksele i liczbę pikseli. Wybierasz myszą, strzałkami albo Tab i Enterem, albo numerem kafelka (1-9). Esc zamyka nakładkę.
 - **Ekran Sprzęt**: szczegóły monitora z EDID (producent, model, numer seryjny, data produkcji, rozmiar), karty graficznej (wersja sterownika, VRAM, identyfikator PCI) i wersja Windows, z przyciskiem „Kopiuj do schowka”.
 - **Eksport i import konfiguracji**: wszystkie ustawienia, ulubione, skróty i własne rozdzielczości w pliku JSON, który można później wczytać.
 - **Angielski i polski**: domyślnie angielski, a polski, gdy Windows jest po polsku. Język można też wybrać w Opcjach.
-- **Własne rozdzielczości** (NVIDIA): dodajesz dowolną rozdzielczość do natywnej włącznie. Działa ona z pełnym odświeżaniem, np. 240 Hz (opis w sekcji [Jak działają własne rozdzielczości](#jak-działają-własne-rozdzielczości)).
+- **Własne rozdzielczości** (**tylko NVIDIA**): dodajesz dowolną rozdzielczość do natywnej włącznie. Działa ona z pełnym odświeżaniem, np. 240 Hz (opis w sekcji [Jak działają własne rozdzielczości](#jak-działają-własne-rozdzielczości-tylko-nvidia)).
 - **Ciemny motyw** (domyślny), jasny albo zgodny z systemem. Motyw obejmuje okno, okna dialogowe i menu w trayu.
 - **Bezpieczna zmiana**: po każdej zmianie pojawia się okno „Zachować te ustawienia ekranu?”. Jeśli nie potwierdzisz w ciągu 15 s, wraca poprzedni tryb, tak jak w Windows.
 - **Start razem z Windows**: przy starcie systemu aplikacja trafia od razu do traya, bez otwierania okna.
@@ -40,7 +41,7 @@ Jak to działa: aplikacja używa API DisplayConfig w Windows (`SetDisplayConfig`
 
 Możesz wybrać sposób skalowania: **z zachowaniem proporcji** (czarne pasy), **rozciągnięty** albo **wyśrodkowany** (bez skalowania). Okno główne pokazuje zarówno rozdzielczość pulpitu, jak i faktyczny sygnał wysyłany do monitora.
 
-## Jak działają własne rozdzielczości
+## Jak działają własne rozdzielczości (tylko NVIDIA)
 
 Sterownik NVIDIA przyjmuje tylko rozdzielczości pulpitu ze swojej listy trybów, którą trzyma w rejestrze (wartość `NV_Modes` w kluczu karty graficznej). ResolutionTray dopisuje Twoje rozdzielczości do tej listy. Razem z opcją **Zawsze natywny sygnał** działają one z pełnym odświeżaniem.
 
@@ -74,6 +75,7 @@ Wynik to `bin\ResolutionTray.exe`. Możesz go przenieść w dowolne miejsce. Prz
 | `src/TrayApp.cs` | Ikona i menu w trayu |
 | `src/MainForm.cs` | Okno główne: nawigacja, Monitory, Własne rozdzielczości, Opcje, Info, Pomoc |
 | `src/MainForm.Pages.cs` | Ekrany Skróty klawiszowe i Sprzęt, eksport i import konfiguracji |
+| `src/Overlay.cs` | Nakładka z ulubionymi (kafelki, obsługa klawiatury i myszy) |
 | `src/Hotkeys.cs` | Globalne skróty (RegisterHotKey), pole skrótu i lista |
 | `src/SystemInfo.cs` | Dane karty graficznej (WMI, rejestr), odczyt EDID, wersja Windows |
 | `src/ConfigFile.cs` | Eksport i import konfiguracji (JSON) |

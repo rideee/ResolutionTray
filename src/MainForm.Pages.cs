@@ -161,7 +161,7 @@ namespace ResolutionTray
             footer.Controls.Add(gap);
             footer.Controls.Add(favs);
 
-            Stack(panel, listHost, intro, addRow, msg, hdr);
+            Stack(panel, listHost, BuildOverlayCard(), Spacer(S(16), p.Surface), intro, addRow, msg, hdr);
             panel.Controls.Add(footer);
             return panel;
         }
@@ -180,6 +180,98 @@ namespace ResolutionTray
             return host;
         }
 
+        // Karta ustawienia skrótu nakładki z ulubionymi.
+        private Control BuildOverlayCard()
+        {
+            Palette p = Theme.Current;
+            RoundedPanel card = new RoundedPanel(p.AccentSoft);
+            card.BorderColor = Theme.Blend(p.AccentSoft, p.Accent, 0.35f);
+            card.Height = S(92);
+            card.Width = S(900);
+
+            int om, ov;
+            AppSettings.GetOverlayHotkey(out om, out ov);
+            string status = ov == 0 ? L.T("Wyłączony", "Disabled")
+                : (HotkeyManager.IsOverlayFailed ? L.T("Zajęty przez inny program", "Taken by another app") : L.T("Aktywny", "Active"));
+            Color statusColor = ov == 0 ? p.TextMuted : (HotkeyManager.IsOverlayFailed ? p.Danger : p.Success);
+
+            Label title = MakeLabel(L.T("Nakładka z ulubionymi", "Favorites overlay"), Theme.SemiBold(11f), p.Text);
+            Label desc = MakeLabel(L.T("Kafelki ulubionych na środku ekranu: mysz, strzałki, Tab, Enter.",
+                                       "Favorite tiles in the middle of the screen: mouse, arrows, Tab, Enter."),
+                                   Theme.UiFont(8.75f), p.TextMuted);
+            Label st = MakeLabel(status, Theme.SemiBold(8.75f), statusColor);
+
+            HotkeyBox box = new HotkeyBox();
+            box.Mods = ov == 0 ? 0 : om;
+            box.Vk = ov;
+            box.Width = S(200);
+            FlatButton save = new FlatButton(L.T("Zapisz", "Save"), true);
+            save.Width = S(96);
+            FlatButton show = new FlatButton(L.T("Pokaż", "Show"), false);
+            show.Width = S(96);
+
+            save.Click += delegate
+            {
+                bool fKey = box.Vk >= (int)Keys.F1 && box.Vk <= (int)Keys.F24;
+                if (box.Vk != 0 && box.Mods == 0 && !fKey)
+                {
+                    SetHotkeyMessage(L.T("Dodaj klawisz Ctrl, Alt, Shift albo Win - sam klawisz kolidowałby z pisaniem.",
+                                         "Add Ctrl, Alt, Shift or Win - a single key would clash with typing."), p.Danger);
+                    Later(BuildUi);
+                    return;
+                }
+                string id = box.Mods + "+" + box.Vk;
+                if (box.Vk != 0 && AppSettings.Hotkeys.Any(b => b.Id == id))
+                {
+                    SetHotkeyMessage(L.T("Ta kombinacja jest już przypisana do rozdzielczości poniżej.", "This combination is already assigned to a resolution below."), p.Danger);
+                    Later(BuildUi);
+                    return;
+                }
+                AppSettings.SetOverlayHotkey(box.Vk == 0 ? 0 : box.Mods, box.Vk);
+                HotkeyManager.Resume();
+                HotkeyManager.Reload();
+                if (box.Vk == 0)
+                    SetHotkeyMessage(L.T("Skrót nakładki wyłączony. Nakładkę otworzysz nadal z menu w trayu.", "Overlay hotkey disabled. You can still open the overlay from the tray menu."), p.TextMuted);
+                else if (HotkeyManager.IsActive && HotkeyManager.IsOverlayFailed)
+                    SetHotkeyMessage(AppSettings.OverlayHotkeyText + L.T(" jest zajęty przez inny program. Wybierz inną kombinację.", " is taken by another app. Pick a different combination."), p.Warning);
+                else
+                    SetHotkeyMessage(L.T("Nakładka otwiera się teraz skrótem ", "The overlay now opens with ") + AppSettings.OverlayHotkeyText + ".", p.Success);
+                Later(BuildUi);
+            };
+            show.Click += delegate
+            {
+                OverlayForm.Toggle((d, w, h, hz) => Later(delegate
+                {
+                    _changing = true;
+                    try { ModeChanger.Change(this, d, w, h, hz); }
+                    finally { _changing = false; }
+                    RefreshAll();
+                }));
+            };
+
+            card.Controls.Add(title);
+            card.Controls.Add(desc);
+            card.Controls.Add(st);
+            card.Controls.Add(box);
+            card.Controls.Add(save);
+            card.Controls.Add(show);
+
+            EventHandler layout = delegate
+            {
+                int pad = S(18);
+                int right = card.Width - pad;
+                show.Location = new Point(right - show.Width, (card.Height - show.Height) / 2);
+                save.Location = new Point(show.Left - S(8) - save.Width, show.Top);
+                box.Location = new Point(save.Left - S(10) - box.Width, (card.Height - box.Height) / 2);
+                int textW = Math.Max(0, box.Left - pad - S(16));
+                title.SetBounds(pad, S(14), textW, S(24));
+                desc.SetBounds(pad, S(40), textW, S(20));
+                st.SetBounds(pad, S(62), textW, S(18));
+            };
+            card.Resize += layout;
+            layout(null, EventArgs.Empty);
+            return card;
+        }
         private DisplayInfo HotkeyDisplay
         {
             get { return _displays.FirstOrDefault(d => d.DeviceName == _hkDevice) ?? Selected; }
@@ -382,7 +474,7 @@ namespace ResolutionTray
                 if (amp > 4) ids = ids.Substring(0, amp - 4);
                 Add(c, L.T("Identyfikator PCI", "PCI ID"), ids.Length > 0 ? ids : "\u2014");
                 Add(c, L.T("Własne rozdzielczości", "Custom resolutions"),
-                    g.PnpId.IndexOf("VEN_10DE", StringComparison.OrdinalIgnoreCase) >= 0 && nv ? L.T("obsługiwane", "supported") : L.T("nieobsługiwane", "not supported"));
+                    g.PnpId.IndexOf("VEN_10DE", StringComparison.OrdinalIgnoreCase) >= 0 && nv ? L.T("obsługiwane (tylko NVIDIA)", "supported (NVIDIA only)") : L.T("nieobsługiwane (tylko NVIDIA)", "not supported (NVIDIA only)"));
                 Add(c, L.T("Skalowanie GPU (natywny sygnał)", "GPU scaling (native signal)"), L.T("obsługiwane (DisplayConfig)", "supported (DisplayConfig)"));
                 Add(c, L.T("Monitory", "Displays"), _displays.Count(d => d.AdapterName == g.Name).ToString());
                 c.FitHeight();
