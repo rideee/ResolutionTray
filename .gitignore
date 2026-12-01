@@ -1,0 +1,5 @@
+# Zbudowany program (powstaje przez build.ps1)
+bin/
+
+# Ikona generowana przez build.ps1
+src/app.ico
