@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Rid's Resolution Tray")]
 [assembly: AssemblyProduct("Rid's Resolution Tray")]
-[assembly: AssemblyDescription("Zmiana rozdzielczości i odświeżania z zasobnika systemowego")]
+[assembly: AssemblyDescription("Display manager in the system tray: resolution, refresh rate, GPU scaling, hotkeys")]
 [assembly: AssemblyVersion("2.3.0.0")]
 [assembly: AssemblyFileVersion("2.3.0.0")]
 

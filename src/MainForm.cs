@@ -842,9 +842,9 @@ namespace ResolutionTray
 
             return ScrollStack(
                 ArticleCard(AppInfo.Name + " " + Version,
-                    L.T("Mała aplikacja w zasobniku systemowym do szybkiej zmiany rozdzielczości i częstotliwości odświeżania. " +
+                    L.T("Menedżer ekranów działający w zasobniku systemowym: szybka zmiana rozdzielczości i częstotliwości odświeżania, zawsze z pełnym odświeżaniem monitora. " +
                         "Wystarczy prawy klik na ikonę przy zegarze i wybór z listy - bez szukania w Ustawieniach Windows.",
-                        "A small system tray app for quickly changing resolution and refresh rate. " +
+                        "A display manager that lives in the system tray: quick resolution and refresh rate switching, always at your monitor's full refresh rate. " +
                         "Just right-click the icon next to the clock and pick from the list - no digging through Windows Settings."),
                     repo),
                 ArticleCard(L.T("Zamysł", "The idea"),

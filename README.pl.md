@@ -2,7 +2,7 @@
 
 [English](README.md) | **Polski**
 
-Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielczość ekranu i częstotliwość odświeżania. Utrzymuje pełne odświeżanie monitora w każdej rozdzielczości, pozwala przełączać tryby skrótami albo nakładką z ulubionymi i obsługuje własne rozdzielczości na kartach NVIDIA.
+Menedżer ekranów dla Windows działający w zasobniku systemowym (tray). Zmieniasz rozdzielczość i częstotliwość odświeżania jednym kliknięciem, z nakładki z ulubionymi albo globalnym skrótem - zawsze z pełnym odświeżaniem monitora dzięki skalowaniu na GPU. Pokazuje też szczegóły monitora i karty graficznej oraz obsługuje własne rozdzielczości na kartach NVIDIA.
 
 <p align="center">
   <img src="docs/screenshots/pl/displays.png" alt="Okno główne - ekran Monitory" width="860">
@@ -64,7 +64,7 @@ Skrypt pobiera najnowsze wydanie, sprawdza jego sumę kontrolną SHA-256, instal
 - **Ciemny motyw** (domyślny), jasny albo zgodny z systemem. Motyw obejmuje okno, okna dialogowe, nakładkę i menu w trayu.
 - **Start razem z Windows**: przy starcie systemu aplikacja trafia od razu do traya, bez otwierania okna.
 - **Kilka monitorów**: obsługiwane.
-- **Jeden plik bez zależności**: mały `.exe`, który działa na każdym Windows 10/11 bez instalowania czegokolwiek.
+- **Jeden plik bez zależności**: jeden `.exe` (ok. 200 KB), który działa na każdym Windows 10/11 bez instalowania czegokolwiek.
 
 ## Zrzuty ekranu
 

@@ -2,7 +2,7 @@
 
 **English** | [Polski](README.pl.md)
 
-A small Windows system tray app for changing screen resolution and refresh rate. It keeps your monitor at its full refresh rate at any resolution, lets you switch modes with hotkeys or a favorites overlay, and supports custom resolutions on NVIDIA graphics cards.
+A Windows display manager that lives in the system tray. Switch screen resolution and refresh rate in a click, from a favorites overlay or with global hotkeys - always at your monitor's full refresh rate thanks to GPU scaling. It also shows detailed monitor and graphics card info and supports custom resolutions on NVIDIA graphics cards.
 
 <p align="center">
   <img src="docs/screenshots/en/displays.png" alt="Main window - Displays screen" width="860">
@@ -64,7 +64,7 @@ The script downloads the latest release, checks its SHA-256 checksum, installs i
 - **Dark theme** (default), light theme, or follow the system theme. The theme applies to the window, the dialogs, the overlay and the tray menu.
 - **Starts with Windows**: on startup the app goes straight to the tray, without opening the window.
 - **Multi-monitor support**.
-- **Single file, no dependencies**: one small `.exe` that runs on any Windows 10/11 out of the box.
+- **Single file, no dependencies**: one `.exe` (about 200 KB) that runs on any Windows 10/11 out of the box.
 
 ## Screenshots
 
