@@ -93,6 +93,18 @@ namespace ResolutionTray
             Theme.StyleWindow(this);
         }
 
+        // WS_EX_COMPOSITED: Windows rysuje całe okno ze wszystkimi kontrolkami do jednego bufora
+        // i pokazuje gotową klatkę - bez migotania i rozjeżdżania przy zmianie rozmiaru.
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ExStyle |= 0x02000000;
+                return cp;
+            }
+        }
+
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Theme.Changed -= OnThemeChanged;
@@ -175,7 +187,7 @@ namespace ResolutionTray
 
         private static Panel Spacer(int height, Color back)
         {
-            Panel p = new Panel();
+            Panel p = new BufferedPanel();
             p.Height = height;
             p.BackColor = back;
             return p;
@@ -210,7 +222,7 @@ namespace ResolutionTray
         private Control BuildNav()
         {
             Palette p = Theme.Current;
-            Panel nav = new Panel();
+            Panel nav = new BufferedPanel();
             nav.Dock = DockStyle.Left;
             nav.Width = S(236);
             nav.BackColor = p.Surface;
@@ -253,7 +265,7 @@ namespace ResolutionTray
         private Control BuildContent()
         {
             Palette p = Theme.Current;
-            Panel content = new Panel();
+            Panel content = new BufferedPanel();
             content.Dock = DockStyle.Fill;
             content.BackColor = p.Background;
             content.Padding = new Padding(S(28), S(20), S(28), S(24));
@@ -299,7 +311,7 @@ namespace ResolutionTray
                     break;
             }
 
-            Panel header = new Panel();
+            Panel header = new BufferedPanel();
             header.Height = S(72);
             header.BackColor = p.Background;
             header.Paint += (s, e) =>
@@ -328,7 +340,7 @@ namespace ResolutionTray
         private static Panel ScrollStack(params Control[] cards)
         {
             Palette p = Theme.Current;
-            Panel scroll = new Panel();
+            Panel scroll = new BufferedPanel();
             scroll.AutoScroll = true;
             scroll.BackColor = p.Background;
             scroll.Padding = new Padding(0, 0, S(8), 0);
@@ -353,10 +365,10 @@ namespace ResolutionTray
         private Control BuildDisplaysPage()
         {
             Palette p = Theme.Current;
-            Panel page = new Panel();
+            Panel page = new BufferedPanel();
             page.BackColor = p.Background;
 
-            Panel left = new Panel();
+            Panel left = new BufferedPanel();
             left.Dock = DockStyle.Left;
             left.Width = S(320);
             left.BackColor = p.Background;
@@ -403,7 +415,7 @@ namespace ResolutionTray
         private Control BuildModesPanel()
         {
             Palette p = Theme.Current;
-            Panel panel = new Panel();
+            Panel panel = new BufferedPanel();
             panel.BackColor = p.Surface;
 
             DisplayInfo d = Selected;
@@ -468,7 +480,7 @@ namespace ResolutionTray
             }
 
             // stopka: odświeżanie + przycisk
-            Panel footer = new Panel();
+            Panel footer = new BufferedPanel();
             footer.Dock = DockStyle.Bottom;
             footer.Height = S(150);
             footer.BackColor = p.Surface;
@@ -482,7 +494,7 @@ namespace ResolutionTray
             _hzFlow.BackColor = p.Surface;
             _hzFlow.WrapContents = false;
 
-            Panel bar = new Panel();
+            Panel bar = new BufferedPanel();
             bar.Height = S(62);
             bar.BackColor = p.Surface;
             bar.Padding = new Padding(0, S(20), 0, 0);
@@ -723,7 +735,7 @@ namespace ResolutionTray
         private Panel OptionRow(string title, string description, Control control)
         {
             Palette p = Theme.Current;
-            Panel row = new Panel();
+            Panel row = new BufferedPanel();
             row.BackColor = p.Card;
             row.Size = new Size(S(856), S(72));
             row.Paint += (s, e) =>
@@ -763,7 +775,7 @@ namespace ResolutionTray
         private static Control ChipGroup(string[] names, object[] values, object selected, bool enabled, Action<object> onSelect)
         {
             Palette p = Theme.Current;
-            Panel group = new Panel();
+            Panel group = new BufferedPanel();
             group.BackColor = p.Card;
             int x = 0, gap = S(6);
             foreach (int i in Enumerable.Range(0, names.Length))
@@ -923,7 +935,7 @@ namespace ResolutionTray
         private Control BuildCustomPage()
         {
             Palette p = Theme.Current;
-            Panel panel = new Panel();
+            Panel panel = new BufferedPanel();
             panel.BackColor = p.Surface;
 
             bool nv = NvModes.IsAvailable();
@@ -958,7 +970,7 @@ namespace ResolutionTray
             infoCard.Height = S(120);
 
             // --- dodawanie
-            Panel addRow = new Panel();
+            Panel addRow = new BufferedPanel();
             addRow.Height = S(70);
             addRow.BackColor = p.Surface;
             addRow.Padding = new Padding(0, S(22), 0, 0);
@@ -1014,7 +1026,7 @@ namespace ResolutionTray
             }
 
             // --- stopka
-            Panel footer = new Panel();
+            Panel footer = new BufferedPanel();
             footer.Dock = DockStyle.Bottom;
             footer.Height = S(58);
             footer.BackColor = p.Surface;
@@ -1026,7 +1038,7 @@ namespace ResolutionTray
             FlatButton save = new FlatButton(L.T("Zapisz w sterowniku", "Save to driver"), true);
             save.Dock = DockStyle.Right;
             save.Click += delegate { SaveToDriver(); };
-            Panel spacer = new Panel();
+            Panel spacer = new BufferedPanel();
             spacer.Width = S(8);
             spacer.Dock = DockStyle.Right;
             spacer.BackColor = p.Surface;

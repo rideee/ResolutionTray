@@ -23,7 +23,7 @@ namespace ResolutionTray
         {
             Palette p = Theme.Current;
             HotkeyManager.Resume();
-            Panel panel = new Panel();
+            Panel panel = new BufferedPanel();
             panel.BackColor = p.Surface;
 
             TextBlock intro = new TextBlock(
@@ -34,7 +34,7 @@ namespace ResolutionTray
                 Theme.UiFont(9.5f), p.TextMuted);
 
             // --- formularz dodawania
-            Panel addRow = new Panel();
+            Panel addRow = new BufferedPanel();
             addRow.Height = S(68);
             addRow.BackColor = p.Surface;
             addRow.Padding = new Padding(0, S(18), 0, 0);
@@ -127,7 +127,7 @@ namespace ResolutionTray
             }
 
             // --- stopka
-            Panel footer = new Panel();
+            Panel footer = new BufferedPanel();
             footer.Dock = DockStyle.Bottom;
             footer.Height = S(58);
             footer.BackColor = p.Surface;
@@ -136,7 +136,7 @@ namespace ResolutionTray
             favs.Dock = DockStyle.Right;
             favs.Enabled = AppSettings.Favorites.Count > 0;
             favs.Click += delegate { AssignFavoriteHotkeys(); };
-            Panel gap = new Panel();
+            Panel gap = new BufferedPanel();
             gap.Width = S(8);
             gap.Dock = DockStyle.Right;
             gap.BackColor = p.Surface;
@@ -169,7 +169,7 @@ namespace ResolutionTray
         // Panel przycinający jasną ramkę listy rozwijanej (styl Flat zawsze ją rysuje).
         private static Control ComboHost(ThemedCombo combo)
         {
-            Panel host = new Panel();
+            Panel host = new BufferedPanel();
             host.BackColor = Theme.Current.Card;
             host.Margin = combo.Margin;
             host.Size = new Size(combo.Width, combo.Height - 2);
@@ -399,7 +399,7 @@ namespace ResolutionTray
             cards.Add(sys);
 
             // --- pasek z przyciskiem kopiowania
-            Panel bar = new Panel();
+            Panel bar = new BufferedPanel();
             bar.Height = S(38);
             bar.BackColor = p.Background;
             FlatButton copy = new FlatButton(L.T("Kopiuj do schowka", "Copy to clipboard"), false);

@@ -181,6 +181,16 @@ namespace ResolutionTray
         }
     }
 
+    // Zwykły panel z podwójnym buforowaniem i pełnym odświeżeniem przy zmianie rozmiaru
+    // (bez tego przy przeciąganiu krawędzi okna zostają ślady starego rysunku).
+    internal class BufferedPanel : Panel
+    {
+        public BufferedPanel()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+        }
+    }
+
     // Panel z zaokrąglonymi rogami.
     internal class RoundedPanel : Panel
     {
@@ -508,6 +518,13 @@ namespace ResolutionTray
         {
             base.OnHandleCreated(e);
             Theme.ThemeScrollbars(this);
+        }
+
+        // Wiersze mają elementy wyrównane do prawej - po zmianie szerokości trzeba odrysować całość.
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Invalidate();
         }
 
         protected void DrawRowBackground(DrawItemEventArgs e, out Color back)
