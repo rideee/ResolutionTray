@@ -28,7 +28,7 @@ namespace ResolutionTray
         private ThemedDialog(string title, string message, string countdownFormat, int seconds, DialogResult timeoutResult, DialogButton[] buttons)
         {
             Palette p = Theme.Current;
-            Text = "ResolutionTray";
+            Text = AppInfo.Name;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             MinimizeBox = false;

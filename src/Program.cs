@@ -7,14 +7,20 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("ResolutionTray")]
-[assembly: AssemblyProduct("ResolutionTray")]
+[assembly: AssemblyTitle("Rid's Resolution Tray")]
+[assembly: AssemblyProduct("Rid's Resolution Tray")]
 [assembly: AssemblyDescription("Zmiana rozdzielczości i odświeżania z zasobnika systemowego")]
-[assembly: AssemblyVersion("2.1.0.0")]
-[assembly: AssemblyFileVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyFileVersion("2.2.0.0")]
 
 namespace ResolutionTray
 {
+    internal static class AppInfo
+    {
+        // Nazwa wyświetlana. Plik .exe, klucze rejestru i repozytorium zostają jako "ResolutionTray".
+        public const string Name = "Rid's Resolution Tray";
+    }
+
     internal static class Program
     {
         private const string MutexName = @"Local\ResolutionTray_SingleInstance";

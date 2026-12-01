@@ -63,6 +63,7 @@ namespace ResolutionTray
         public int SignalWidth;        // rozdzielczość sygnału wysyłanego do monitora
         public int SignalHeight;
         public uint Scaling;           // DISPLAYCONFIG_SCALING_*
+        public string MonitorDevicePath; // \\?\DISPLAY#SAM7179#...  (do odczytu EDID)
         public int Orientation;        // 0..3
 
         // Pulpit ma inną rozdzielczość niż sygnał - obraz skaluje karta graficzna.
@@ -111,6 +112,7 @@ namespace ResolutionTray
             public double Refresh;
             public int SignalWidth, SignalHeight;
             public uint Scaling;
+            public string DevicePath;
         }
 
         public static List<DisplayInfo> GetDisplays()
@@ -139,6 +141,7 @@ namespace ResolutionTray
                         info.SignalWidth = t.SignalWidth;
                         info.SignalHeight = t.SignalHeight;
                         info.Scaling = t.Scaling;
+                        info.MonitorDevicePath = t.DevicePath;
                     }
                     if (info.MonitorName == null) info.MonitorName = GetMonitorDeviceString(dd.DeviceName);
                     if (info.Connection == null) info.Connection = L.T("Nieznane", "Unknown");
@@ -250,6 +253,7 @@ namespace ResolutionTray
                     if (NativeMethods.DisplayConfigGetDeviceInfo(ref tgt) == 0)
                     {
                         info.Name = tgt.monitorFriendlyDeviceName;
+                        info.DevicePath = tgt.monitorDevicePath;
                         info.Technology = tgt.outputTechnology;
                     }
 

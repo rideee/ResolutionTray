@@ -69,7 +69,7 @@ if (-not (Test-Path $csc)) { throw 'Nie znaleziono csc.exe (.NET Framework 4.x).
     "/win32icon:$icoPath" `
     "/win32manifest:$src\app.manifest" `
     "/resource:$icoPath,app.ico" `
-    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll `
+    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Web.Extensions.dll `
     "$src\*.cs"
 if ($LASTEXITCODE -ne 0) { throw "Kompilacja nie powiodla sie (kod $LASTEXITCODE)." }
 Write-Host "OK -> $bin\ResolutionTray.exe"

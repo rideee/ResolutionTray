@@ -332,6 +332,13 @@ namespace ResolutionTray
             Height = Theme.S(222);
         }
 
+        // Wysokość dopasowana do liczby pozycji (3 kolumny).
+        public void FitHeight()
+        {
+            int rows = (Items.Count + 2) / 3;
+            Height = Theme.S(80) + rows * Theme.S(46) + Theme.S(6);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -347,7 +354,7 @@ namespace ResolutionTray
             TextRenderer.DrawText(g, Title, Theme.SemiBold(15f), new Rectangle(pad, Theme.S(14), Width - 2 * pad, Theme.S(32)), p.Text, p.Card,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, Subtitle, Theme.UiFont(9f), new Rectangle(pad, Theme.S(46), Width - 2 * pad, Theme.S(20)), p.TextMuted, p.Card,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
 
             int top = Theme.S(80);
             using (Pen pen = new Pen(p.Border))
@@ -363,14 +370,14 @@ namespace ResolutionTray
                 TextRenderer.DrawText(g, Items[i].Key, Theme.UiFont(8.25f), new Rectangle(cx, cy, colW - Theme.S(10), Theme.S(18)), p.TextMuted, p.Card,
                     TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
                 TextRenderer.DrawText(g, Items[i].Value, Theme.SemiBold(10f), new Rectangle(cx, cy + Theme.S(17), colW - Theme.S(10), Theme.S(22)), p.Text, p.Card,
-                    TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                    TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
         }
     }
 
     // ---------------------------------------------------------- Nawigacja
 
-    internal enum NavIcon { Displays, Custom, Options, Info, Help }
+    internal enum NavIcon { Displays, Custom, Options, Info, Help, Hotkeys, Hardware }
 
     // Pozycja menu bocznego w oknie głównym.
     internal sealed class NavItem : ThemedControl
@@ -443,6 +450,24 @@ namespace ResolutionTray
                         g.DrawEllipse(pen, x + 1, y + 1, w - 2, h - 2);
                         g.DrawLine(pen, x + w / 2, y + h * 0.46f, x + w / 2, y + h * 0.72f);
                         using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x + w / 2 - Theme.Sf(1.3f), y + h * 0.27f, Theme.Sf(2.6f), Theme.Sf(2.6f));
+                        break;
+                    case NavIcon.Hotkeys:
+                        Theme.DrawRound(g, c, new RectangleF(x, y + h * 0.18f, w, h * 0.64f), Theme.S(3), pen.Width);
+                        for (int i = 0; i < 3; i++)
+                            g.DrawLine(pen, x + w * (0.25f + i * 0.25f), y + h * 0.38f, x + w * (0.25f + i * 0.25f) + 0.5f, y + h * 0.38f);
+                        g.DrawLine(pen, x + w * 0.3f, y + h * 0.62f, x + w * 0.7f, y + h * 0.62f);
+                        break;
+                    case NavIcon.Hardware:
+                        Theme.DrawRound(g, c, new RectangleF(x + w * 0.2f, y + h * 0.2f, w * 0.6f, h * 0.6f), Theme.S(2), pen.Width);
+                        Theme.DrawRound(g, c, new RectangleF(x + w * 0.38f, y + h * 0.38f, w * 0.24f, h * 0.24f), 1, pen.Width);
+                        for (int i = 0; i < 2; i++)
+                        {
+                            float o = 0.38f + i * 0.24f;
+                            g.DrawLine(pen, x + w * o, y, x + w * o, y + h * 0.2f);
+                            g.DrawLine(pen, x + w * o, y + h * 0.8f, x + w * o, y + h);
+                            g.DrawLine(pen, x, y + h * o, x + w * 0.2f, y + h * o);
+                            g.DrawLine(pen, x + w * 0.8f, y + h * o, x + w, y + h * o);
+                        }
                         break;
                     case NavIcon.Help:
                         g.DrawEllipse(pen, x + 1, y + 1, w - 2, h - 2);

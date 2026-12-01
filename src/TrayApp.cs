@@ -42,6 +42,10 @@ namespace ResolutionTray
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             Theme.Changed += OnThemeChanged;
 
+            // Globalne skróty klawiszowe.
+            HotkeyManager.Triggered += OnHotkey;
+            HotkeyManager.Init();
+
             // Druga kopia programu (np. ponowne uruchomienie .exe) prosi o pokazanie okna.
             if (showEvent != null)
             {
@@ -84,6 +88,16 @@ namespace ResolutionTray
             _main.BringToFront();
         }
 
+        private void OnHotkey(HotkeyBinding b)
+        {
+            List<DisplayInfo> displays = DisplayManager.GetDisplays();
+            DisplayInfo d = (b.Device != null ? displays.FirstOrDefault(x => x.DeviceName == b.Device) : null)
+                            ?? displays.FirstOrDefault(x => x.IsPrimary) ?? displays.FirstOrDefault();
+            if (d == null) return;
+            ModeChanger.Change(null, d, b.Width, b.Height, b.Hz);
+            UpdateTooltip();
+        }
+
         private void OnThemeChanged(object sender, EventArgs e)
         {
             _menu.Invalidate();
@@ -99,7 +113,7 @@ namespace ResolutionTray
             List<DisplayInfo> displays = DisplayManager.GetDisplays();
             DisplayInfo d = displays.FirstOrDefault();
             string mode = d != null ? d.Current.FullText : DisplayManager.GetCurrentMode(null).FullText;
-            string text = "ResolutionTray\n" + mode;
+            string text = AppInfo.Name + "\n" + mode;
             _icon.Text = text.Length > 63 ? text.Substring(0, 63) : text;
         }
 
@@ -136,7 +150,7 @@ namespace ResolutionTray
             foreach (ToolStripItem old in _menu.Items.Cast<ToolStripItem>().ToList()) old.Dispose();
             _menu.Items.Clear();
 
-            ToolStripMenuItem open = Item(L.T("Otwórz ResolutionTray", "Open ResolutionTray"), delegate { ShowMain(); });
+            ToolStripMenuItem open = Item(L.T("Otwórz ", "Open ") + AppInfo.Name, delegate { ShowMain(); });
             open.Font = Theme.UiFont(9.75f, FontStyle.Bold);
             _menu.Items.Add(open);
             _menu.Items.Add(new ToolStripSeparator());
@@ -268,6 +282,8 @@ namespace ResolutionTray
         {
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             Theme.Changed -= OnThemeChanged;
+            HotkeyManager.Triggered -= OnHotkey;
+            HotkeyManager.Shutdown();
             if (_showWait != null) _showWait.Unregister(null);
             if (_main != null && !_main.IsDisposed) _main.Close();
             _icon.Visible = false;

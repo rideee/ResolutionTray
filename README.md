@@ -1,4 +1,4 @@
-# ResolutionTray
+# Rid's Resolution Tray
 
 **English** | [Polski](README.pl.md)
 
@@ -13,7 +13,10 @@ A small Windows system tray app for changing screen resolution and refresh rate.
   - refresh rate selection and an Apply button. Double-clicking a resolution applies it immediately.
 - **Favorites**: click the heart next to a resolution. When you have at least one favorite, the tray menu shows only your favorites and the monitor's native resolution (the rest are in an "All resolutions" submenu). You can turn this off in Options.
 - **Side menu** in the main window with Displays, Custom resolutions, Options, About and Help screens.
-- **Polish and English**: pick the language in Options, or let the app follow Windows.
+- **Hotkeys**: bind a global key combination (e.g. Ctrl + Alt + 1) to a specific resolution and refresh rate. Works system-wide, including in games. One click assigns Ctrl + Alt + 1…9 to your favorites.
+- **Hardware screen**: monitor details read from EDID (manufacturer, model, serial number, manufacture date, physical size), graphics card (driver version, VRAM, PCI ID) and Windows version, with a Copy to clipboard button.
+- **Configuration export/import**: save all settings, favorites, hotkeys and custom resolutions to a JSON file and restore them later.
+- **English and Polish**: English by default; Polish when Windows is set to Polish. You can also pick the language in Options.
 - **Custom resolutions** (NVIDIA): add any resolution up to your monitor's native one. It runs at the full refresh rate, e.g. 240 Hz (see [How custom resolutions work](#how-custom-resolutions-work)).
 - **Dark theme** (default), light theme, or follow the system theme. The theme applies to the window, the dialogs and the tray menu.
 - **Safe changes**: after each change, a "Keep these display settings?" dialog appears. If you don't confirm within 15 seconds, the previous mode is restored, just like in Windows.
@@ -51,7 +54,7 @@ Notes:
 - Before the first change, the original `NV_Modes` value is backed up to `%LOCALAPPDATA%\ResolutionTray\NV_Modes_backup.txt`.
 - The app only removes entries it added itself. It never touches the driver's default modes.
 - A driver update may reset the list. In that case, click **Save to driver** again.
-- AMD and Intel cards are not supported yet.
+- AMD and Intel cards are not supported yet for custom resolutions. Everything else (switching modes, the native signal, favorites, hotkeys) works on any graphics card.
 
 ## Building
 
@@ -69,7 +72,12 @@ This produces `bin\ResolutionTray.exe`. You can move it anywhere you like. The n
 |---|---|
 | `src/Program.cs` | Entry point, single instance, command-line arguments |
 | `src/TrayApp.cs` | Tray icon and menu |
-| `src/MainForm.cs` | Main window |
+| `src/MainForm.cs` | Main window: navigation, Displays, Custom resolutions, Options, About, Help |
+| `src/MainForm.Pages.cs` | Hotkeys and Hardware screens, configuration export/import |
+| `src/Hotkeys.cs` | Global hotkeys (RegisterHotKey), hotkey field and list |
+| `src/SystemInfo.cs` | Graphics card info (WMI, registry), EDID parsing, Windows version |
+| `src/ConfigFile.cs` | Configuration export/import (JSON) |
+| `src/Lang.cs` | Polish and English translations |
 | `src/Display.cs` | Detecting monitors and modes, changing the mode |
 | `src/NvModes.cs` | Custom resolutions on NVIDIA (`NV_Modes`) |
 | `src/Theme.cs` | Dark and light themes, menu renderer |

@@ -93,6 +93,35 @@ namespace ResolutionTray
             return added;
         }
 
+        // Skróty klawiszowe przypisane do rozdzielczości.
+        public static List<HotkeyBinding> Hotkeys
+        {
+            get
+            {
+                return ReadString("Hotkeys").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(HotkeyBinding.Parse).Where(b => b != null).ToList();
+            }
+            set { Write("Hotkeys", string.Join(";", value.Select(b => b.Serialize())), RegistryValueKind.String); }
+        }
+
+        // Wszystkie wartości ustawień (do eksportu konfiguracji).
+        public static Dictionary<string, object> ReadAll()
+        {
+            Dictionary<string, object> d = new Dictionary<string, object>();
+            using (RegistryKey k = Registry.CurrentUser.OpenSubKey(KeyPath))
+            {
+                if (k == null) return d;
+                foreach (string name in k.GetValueNames()) d[name] = k.GetValue(name);
+            }
+            return d;
+        }
+
+        public static void WriteRaw(string name, object value)
+        {
+            if (value is int) Write(name, value, RegistryValueKind.DWord);
+            else if (value is string) Write(name, value, RegistryValueKind.String);
+        }
+
         // Gdy są ulubione, menu w trayu pokazuje tylko je (i natywną rozdzielczość).
         public static bool TrayFavoritesOnly
         {

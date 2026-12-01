@@ -1,4 +1,4 @@
-# ResolutionTray
+# Rid's Resolution Tray
 
 [English](README.md) | **Polski**
 
@@ -13,7 +13,10 @@ Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielcz
   - wybór częstotliwości odświeżania i przycisk „Zastosuj”. Dwuklik na rozdzielczość od razu ją ustawia.
 - **Ulubione**: kliknij serduszko przy rozdzielczości. Gdy masz co najmniej jedną ulubioną, menu w trayu pokazuje tylko ulubione i natywną rozdzielczość monitora (reszta jest w podmenu „Wszystkie rozdzielczości”). Można to wyłączyć w Opcjach.
 - **Menu boczne** w oknie głównym z ekranami: Monitory, Własne rozdzielczości, Opcje, Info i Pomoc.
-- **Polski i angielski**: język wybierasz w Opcjach albo aplikacja dopasowuje go do Windows.
+- **Skróty klawiszowe**: przypisz globalną kombinację klawiszy (np. Ctrl + Alt + 1) do konkretnej rozdzielczości i odświeżania. Działa w całym systemie, także w grach. Jednym kliknięciem przypiszesz Ctrl + Alt + 1…9 do ulubionych.
+- **Ekran Sprzęt**: szczegóły monitora z EDID (producent, model, numer seryjny, data produkcji, rozmiar), karty graficznej (wersja sterownika, VRAM, identyfikator PCI) i wersja Windows, z przyciskiem „Kopiuj do schowka”.
+- **Eksport i import konfiguracji**: wszystkie ustawienia, ulubione, skróty i własne rozdzielczości w pliku JSON, który można później wczytać.
+- **Angielski i polski**: domyślnie angielski, a polski, gdy Windows jest po polsku. Język można też wybrać w Opcjach.
 - **Własne rozdzielczości** (NVIDIA): dodajesz dowolną rozdzielczość do natywnej włącznie. Działa ona z pełnym odświeżaniem, np. 240 Hz (opis w sekcji [Jak działają własne rozdzielczości](#jak-działają-własne-rozdzielczości)).
 - **Ciemny motyw** (domyślny), jasny albo zgodny z systemem. Motyw obejmuje okno, okna dialogowe i menu w trayu.
 - **Bezpieczna zmiana**: po każdej zmianie pojawia się okno „Zachować te ustawienia ekranu?”. Jeśli nie potwierdzisz w ciągu 15 s, wraca poprzedni tryb, tak jak w Windows.
@@ -51,7 +54,7 @@ Uwagi:
 - Przed pierwszą zmianą oryginalna wartość `NV_Modes` jest zapisywana w `%LOCALAPPDATA%\ResolutionTray\NV_Modes_backup.txt`.
 - Aplikacja usuwa tylko wpisy, które sama dodała. Nigdy nie rusza domyślnych trybów sterownika.
 - Aktualizacja sterownika może wyczyścić listę. Wtedy kliknij ponownie **Zapisz w sterowniku**.
-- Karty AMD i Intel nie są jeszcze obsługiwane.
+- Karty AMD i Intel nie są jeszcze obsługiwane w zakresie własnych rozdzielczości. Cała reszta (zmiana trybów, natywny sygnał, ulubione, skróty) działa na każdej karcie.
 
 ## Budowanie
 
@@ -69,7 +72,12 @@ Wynik to `bin\ResolutionTray.exe`. Możesz go przenieść w dowolne miejsce. Prz
 |---|---|
 | `src/Program.cs` | Start, jedna kopia programu, argumenty |
 | `src/TrayApp.cs` | Ikona i menu w trayu |
-| `src/MainForm.cs` | Okno główne |
+| `src/MainForm.cs` | Okno główne: nawigacja, Monitory, Własne rozdzielczości, Opcje, Info, Pomoc |
+| `src/MainForm.Pages.cs` | Ekrany Skróty klawiszowe i Sprzęt, eksport i import konfiguracji |
+| `src/Hotkeys.cs` | Globalne skróty (RegisterHotKey), pole skrótu i lista |
+| `src/SystemInfo.cs` | Dane karty graficznej (WMI, rejestr), odczyt EDID, wersja Windows |
+| `src/ConfigFile.cs` | Eksport i import konfiguracji (JSON) |
+| `src/Lang.cs` | Tłumaczenia polskie i angielskie |
 | `src/Display.cs` | Wykrywanie monitorów i trybów, zmiana trybu |
 | `src/NvModes.cs` | Własne rozdzielczości na kartach NVIDIA (`NV_Modes`) |
 | `src/Theme.cs` | Motyw ciemny i jasny, wygląd menu |

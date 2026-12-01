@@ -14,9 +14,9 @@ using Microsoft.Win32;
 namespace ResolutionTray
 {
     // Okno główne: menu boczne i ekrany (monitory, własne rozdzielczości, opcje, info, pomoc).
-    internal sealed class MainForm : Form
+    internal sealed partial class MainForm : Form
     {
-        public enum Page { Displays, Custom, Options, Info, Help }
+        public enum Page { Displays, Custom, Options, Info, Help, Hotkeys, Hardware }
 
         private static int S(int px) { return Theme.S(px); }
 
@@ -64,7 +64,7 @@ namespace ResolutionTray
 
         public MainForm()
         {
-            Text = "ResolutionTray";
+            Text = AppInfo.Name;
             Icon = TrayApp.LoadAppIcon(new Size(32, 32));
             AutoScaleMode = AutoScaleMode.None;
             Font = Theme.UiFont(9.75f);
@@ -220,7 +220,7 @@ namespace ResolutionTray
                 Graphics g = e.Graphics;
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.DrawIcon(_bigIcon, new Rectangle(S(20), S(22), S(36), S(36)));
-                TextRenderer.DrawText(g, "ResolutionTray", Theme.SemiBold(13f), new Point(S(64), S(19)), p.Text, p.Surface);
+                TextRenderer.DrawText(g, AppInfo.Name, Theme.SemiBold(11.25f), new Point(S(64), S(20)), p.Text, p.Surface);
                 TextRenderer.DrawText(g, "v" + Version, Theme.UiFont(8.5f), new Point(S(65), S(43)), p.TextMuted, p.Surface);
                 using (Pen pen = new Pen(p.Border)) g.DrawLine(pen, nav.Width - 1, 0, nav.Width - 1, nav.Height);
                 TextRenderer.DrawText(g, gpu, Theme.UiFont(8.25f),
@@ -230,7 +230,9 @@ namespace ResolutionTray
 
             int y = S(88);
             AddNavItem(nav, L.T("Monitory", "Displays"), NavIcon.Displays, Page.Displays, ref y);
+            AddNavItem(nav, L.T("Skróty klawiszowe", "Hotkeys"), NavIcon.Hotkeys, Page.Hotkeys, ref y);
             AddNavItem(nav, L.T("Własne rozdzielczości", "Custom resolutions"), NavIcon.Custom, Page.Custom, ref y);
+            AddNavItem(nav, L.T("Sprzęt", "Hardware"), NavIcon.Hardware, Page.Hardware, ref y);
             y += S(14);
             AddNavItem(nav, L.T("Opcje", "Options"), NavIcon.Options, Page.Options, ref y);
             AddNavItem(nav, L.T("Info", "About"), NavIcon.Info, Page.Info, ref y);
@@ -265,6 +267,16 @@ namespace ResolutionTray
                     subtitle = L.T("Dodaj rozdzielczości, których sterownik nie ma na swojej liście", "Add resolutions that are not on the driver's list");
                     body = Surface(BuildCustomPage());
                     break;
+                case Page.Hotkeys:
+                    title = L.T("Skróty klawiszowe", "Hotkeys");
+                    subtitle = L.T("Zmieniaj rozdzielczość jedną kombinacją klawiszy, z dowolnego miejsca", "Change the resolution with one key combination, from anywhere");
+                    body = Surface(BuildHotkeysPage());
+                    break;
+                case Page.Hardware:
+                    title = L.T("Sprzęt", "Hardware");
+                    subtitle = L.T("Szczegóły monitorów, karty graficznej i systemu", "Details of your displays, graphics card and system");
+                    body = BuildHardwarePage();
+                    break;
                 case Page.Options:
                     title = L.T("Opcje", "Options");
                     subtitle = L.T("Wygląd, język i zachowanie aplikacji", "Appearance, language and behavior");
@@ -272,7 +284,7 @@ namespace ResolutionTray
                     break;
                 case Page.Info:
                     title = L.T("Info", "About");
-                    subtitle = L.T("Do czego służy ResolutionTray i jak działa", "What ResolutionTray is for and how it works");
+                    subtitle = L.T("Do czego służy " + AppInfo.Name + " i jak działa", "What " + AppInfo.Name + " is for and how it works");
                     body = BuildInfoPage();
                     break;
                 case Page.Help:
@@ -320,7 +332,12 @@ namespace ResolutionTray
             scroll.AutoScroll = true;
             scroll.BackColor = p.Background;
             scroll.Padding = new Padding(0, 0, S(8), 0);
-            scroll.HandleCreated += delegate { Theme.ThemeScrollbars(scroll); };
+            scroll.HandleCreated += delegate
+            {
+                Theme.ThemeScrollbars(scroll);
+                // Zawsze zaczynaj od góry strony.
+                scroll.BeginInvoke((MethodInvoker)delegate { scroll.AutoScrollPosition = new Point(0, 0); });
+            };
             List<Control> list = new List<Control>();
             foreach (Control c in cards)
             {
@@ -675,7 +692,7 @@ namespace ResolutionTray
                 OptionRow(L.T("Folder aplikacji", "App folder"),
                     L.T("Kopia zapasowa listy trybów sterownika: ", "Backup of the driver mode list: ") + DataFolder, folder));
 
-            return ScrollStack(appearance, changing, tray, system);
+            return ScrollStack(appearance, changing, tray, system, BuildConfigSection());
         }
 
         private RoundedPanel OptionSection(string title, params Control[] rows)
@@ -804,7 +821,7 @@ namespace ResolutionTray
             repo.Click += delegate { OpenUrl(RepoUrl); };
 
             return ScrollStack(
-                ArticleCard("ResolutionTray " + Version,
+                ArticleCard(AppInfo.Name + " " + Version,
                     L.T("Mała aplikacja w zasobniku systemowym do szybkiej zmiany rozdzielczości i częstotliwości odświeżania. " +
                         "Wystarczy prawy klik na ikonę przy zegarze i wybór z listy - bez szukania w Ustawieniach Windows.",
                         "A small system tray app for quickly changing resolution and refresh rate. " +
@@ -858,6 +875,20 @@ namespace ResolutionTray
                         "Pozostałe są w podmenu „Wszystkie rozdzielczości”. To zachowanie możesz wyłączyć w Opcjach.",
                         "Click the heart next to a resolution in the list. When you have at least one favorite, the tray menu shows only your favorites and the monitor's native resolution. " +
                         "The rest are in the All resolutions submenu. You can turn this off in Options."),
+                    null),
+                ArticleCard(L.T("Skróty klawiszowe", "Hotkeys"),
+                    L.T("W sekcji „Skróty klawiszowe” kliknij pole skrótu, naciśnij kombinację (np. Ctrl + Alt + 1), wybierz rozdzielczość i odświeżanie, kliknij „Dodaj skrót”. " +
+                        "Skróty działają w całym systemie, także w grach. Przycisk „Ctrl + Alt + 1…9 dla ulubionych” przypisze skróty do wszystkich ulubionych naraz. " +
+                        "Jeśli przy skrócie widać „Zajęty przez inny program”, wybierz inną kombinację.",
+                        "In Hotkeys, click the hotkey field, press a combination (e.g. Ctrl + Alt + 1), pick a resolution and refresh rate, then click Add hotkey. " +
+                        "Hotkeys work system-wide, including in games. The Ctrl + Alt + 1…9 for favorites button assigns hotkeys to all favorites at once. " +
+                        "If a hotkey shows Taken by another app, pick a different combination."),
+                    null),
+                ArticleCard(L.T("Kopia konfiguracji", "Configuration backup"),
+                    L.T("W Opcjach, w sekcji „Konfiguracja”, możesz wyeksportować wszystkie ustawienia, ulubione, skróty i własne rozdzielczości do pliku JSON " +
+                        "i wczytać je później, np. po reinstalacji Windows albo na innym komputerze. Po imporcie własne rozdzielczości zapisz w sterowniku.",
+                        "In Options, under Configuration, you can export all settings, favorites, hotkeys and custom resolutions to a JSON file " +
+                        "and load them later, e.g. after reinstalling Windows or on another computer. After importing, save custom resolutions to the driver."),
                     null),
                 ArticleCard(L.T("Pełne odświeżanie (np. 240 Hz)", "Full refresh rate (e.g. 240 Hz)"),
                     L.T("Włącz w Opcjach „Zawsze natywny sygnał” (domyślnie włączone). Monitor zostaje w natywnym trybie, a obraz skaluje karta graficzna. " +
