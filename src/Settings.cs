@@ -66,6 +66,51 @@ namespace ResolutionTray
             set { Write("ScalingMode", (int)value, RegistryValueKind.DWord); }
         }
 
+        public static Language Language
+        {
+            get
+            {
+                int v = ReadInt("Language", (int)ResolutionTray.Language.System);
+                return v >= 0 && v <= 2 ? (Language)v : ResolutionTray.Language.System;
+            }
+            set { Write("Language", (int)value, RegistryValueKind.DWord); }
+        }
+
+        // Ulubione rozdzielczości ("3440x1440").
+        public static List<string> Favorites
+        {
+            get { return ParseList(ReadString("Favorites")); }
+            set { Write("Favorites", string.Join(";", value), RegistryValueKind.String); }
+        }
+
+        public static bool ToggleFavorite(string key)
+        {
+            List<string> f = Favorites;
+            bool added;
+            if (f.Contains(key)) { f.Remove(key); added = false; }
+            else { f.Add(key); added = true; }
+            Favorites = f;
+            return added;
+        }
+
+        // Gdy są ulubione, menu w trayu pokazuje tylko je (i natywną rozdzielczość).
+        public static bool TrayFavoritesOnly
+        {
+            get { return ReadInt("TrayFavoritesOnly", 1) != 0; }
+            set { Write("TrayFavoritesOnly", value ? 1 : 0, RegistryValueKind.DWord); }
+        }
+
+        // Czas na potwierdzenie zmiany trybu (s).
+        public static int ConfirmSeconds
+        {
+            get
+            {
+                int v = ReadInt("ConfirmSeconds", 15);
+                return v >= 5 && v <= 60 ? v : 15;
+            }
+            set { Write("ConfirmSeconds", value, RegistryValueKind.DWord); }
+        }
+
         public static ThemeMode Theme
         {
             get

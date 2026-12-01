@@ -11,6 +11,9 @@ Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielcz
   - wszystkie podłączone monitory z prawdziwą nazwą (z EDID, np. „Odyssey G95C”), złączem, dokładnym odświeżaniem, natywną rozdzielczością, skalowaniem, orientacją i pozycją na pulpicie,
   - lista rozdzielczości z proporcjami, dostępnymi Hz i oznaczeniami (bieżąca, natywna, własna),
   - wybór częstotliwości odświeżania i przycisk „Zastosuj”. Dwuklik na rozdzielczość od razu ją ustawia.
+- **Ulubione**: kliknij serduszko przy rozdzielczości. Gdy masz co najmniej jedną ulubioną, menu w trayu pokazuje tylko ulubione i natywną rozdzielczość monitora (reszta jest w podmenu „Wszystkie rozdzielczości”). Można to wyłączyć w Opcjach.
+- **Menu boczne** w oknie głównym z ekranami: Monitory, Własne rozdzielczości, Opcje, Info i Pomoc.
+- **Polski i angielski**: język wybierasz w Opcjach albo aplikacja dopasowuje go do Windows.
 - **Własne rozdzielczości** (NVIDIA): dodajesz dowolną rozdzielczość do natywnej włącznie. Działa ona z pełnym odświeżaniem, np. 240 Hz (opis w sekcji [Jak działają własne rozdzielczości](#jak-działają-własne-rozdzielczości)).
 - **Ciemny motyw** (domyślny), jasny albo zgodny z systemem. Motyw obejmuje okno, okna dialogowe i menu w trayu.
 - **Bezpieczna zmiana**: po każdej zmianie pojawia się okno „Zachować te ustawienia ekranu?”. Jeśli nie potwierdzisz w ciągu 15 s, wraca poprzedni tryb, tak jak w Windows.

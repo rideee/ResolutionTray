@@ -202,34 +202,34 @@ namespace ResolutionTray
                     : DisplayManager.Apply(device, target);
                 if (result == NativeMethods.DISP_CHANGE_RESTART)
                 {
-                    ThemedDialog.Info(owner, "Wymagany restart", DisplayManager.ErrorText(result));
+                    ThemedDialog.Info(owner, L.T("Wymagany restart", "Restart required"), DisplayManager.ErrorText(result));
                     return false;
                 }
                 if (result != NativeMethods.DISP_CHANGE_SUCCESSFUL)
                 {
-                    ThemedDialog.Info(owner, "Nie udało się zmienić trybu",
-                        "Nie udało się ustawić " + target.FullText + ".\n" + DisplayManager.ErrorText(result));
+                    ThemedDialog.Info(owner, L.T("Nie udało się zmienić trybu", "Could not change the mode"),
+                        L.T("Nie udało się ustawić ", "Could not set ") + target.FullText + ".\n" + DisplayManager.ErrorText(result));
                     return false;
                 }
 
                 if (AppSettings.AskConfirmation)
                 {
-                    string info = "Nowy tryb: " + target.FullText;
+                    string info = L.T("Nowy tryb: ", "New mode: ") + target.FullText;
                     if (gpu && !target.SameResolution(display.Native))
-                        info += "\nMonitor dostaje natywny sygnał " + display.Native.ResolutionText + " @ " + hz + " Hz, obraz skaluje karta graficzna.";
+                        info += L.T("\nMonitor dostaje natywny sygnał ", "\nThe monitor receives its native signal ") + display.Native.ResolutionText + " @ " + hz + L.T(" Hz, obraz skaluje karta graficzna.", " Hz; the graphics card scales the image.");
                     DialogResult answer = ThemedDialog.AskWithCountdown(owner,
-                        "Zachować te ustawienia ekranu?",
+                        L.T("Zachować te ustawienia ekranu?", "Keep these display settings?"),
                         info,
-                        "Poprzedni tryb ({0}) wróci za {1} s.".Replace("{0}", previous.FullText).Replace("{1}", "{0}"),
-                        15, DialogResult.Cancel,
-                        new DialogButton("Zachowaj", DialogResult.OK, true),
-                        new DialogButton("Przywróć", DialogResult.Cancel, false));
+                        L.T("Poprzedni tryb ({0}) wróci za {1} s.", "The previous mode ({0}) will return in {1} s.").Replace("{0}", previous.FullText).Replace("{1}", "{0}"),
+                        AppSettings.ConfirmSeconds, DialogResult.Cancel,
+                        new DialogButton(L.T("Zachowaj", "Keep"), DialogResult.OK, true),
+                        new DialogButton(L.T("Przywróć", "Revert"), DialogResult.Cancel, false));
 
                     if (answer != DialogResult.OK)
                     {
                         int back = snapshot != null ? snapshot.Restore() : DisplayManager.Apply(device, previous);
                         if (back != NativeMethods.DISP_CHANGE_SUCCESSFUL)
-                            ThemedDialog.Info(owner, "Nie udało się przywrócić trybu", DisplayManager.ErrorText(back));
+                            ThemedDialog.Info(owner, L.T("Nie udało się przywrócić trybu", "Could not restore the mode"), DisplayManager.ErrorText(back));
                         return false;
                     }
                 }

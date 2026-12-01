@@ -11,14 +11,15 @@ A small Windows system tray app for changing screen resolution and refresh rate.
   - every connected monitor with its real name (read from EDID, e.g. "Odyssey G95C"), connector, exact refresh rate, native resolution, scaling, orientation and position on the desktop,
   - a resolution list with aspect ratios, available refresh rates and labels (current, native, custom),
   - refresh rate selection and an Apply button. Double-clicking a resolution applies it immediately.
+- **Favorites**: click the heart next to a resolution. When you have at least one favorite, the tray menu shows only your favorites and the monitor's native resolution (the rest are in an "All resolutions" submenu). You can turn this off in Options.
+- **Side menu** in the main window with Displays, Custom resolutions, Options, About and Help screens.
+- **Polish and English**: pick the language in Options, or let the app follow Windows.
 - **Custom resolutions** (NVIDIA): add any resolution up to your monitor's native one. It runs at the full refresh rate, e.g. 240 Hz (see [How custom resolutions work](#how-custom-resolutions-work)).
 - **Dark theme** (default), light theme, or follow the system theme. The theme applies to the window, the dialogs and the tray menu.
 - **Safe changes**: after each change, a "Keep these display settings?" dialog appears. If you don't confirm within 15 seconds, the previous mode is restored, just like in Windows.
 - **Starts with Windows**: on startup the app goes straight to the tray, without opening the window.
 - **Multi-monitor support**.
 - **Single file, no dependencies**: one small `.exe` that runs on any Windows 10/11 out of the box.
-
-> The app's interface is currently in Polish.
 
 ## Usage
 

@@ -75,7 +75,7 @@ namespace ResolutionTray
         {
             get
             {
-                return IsGpuScaled ? "Karta graficzna (GPU)" : "Brak (obraz 1:1)";
+                return IsGpuScaled ? L.T("Karta graficzna (GPU)", "Graphics card (GPU)") : L.T("Brak (obraz 1:1)", "None (1:1 image)");
             }
         }
         public int BitsPerPixel;
@@ -89,10 +89,10 @@ namespace ResolutionTray
             {
                 switch (Orientation)
                 {
-                    case 1: return "Pionowa";
-                    case 2: return "Pozioma (odwrócona)";
-                    case 3: return "Pionowa (odwrócona)";
-                    default: return "Pozioma";
+                    case 1: return L.T("Pionowa", "Portrait");
+                    case 2: return L.T("Pozioma (odwrócona)", "Landscape (flipped)");
+                    case 3: return L.T("Pionowa (odwrócona)", "Portrait (flipped)");
+                    default: return L.T("Pozioma", "Landscape");
                 }
             }
         }
@@ -141,7 +141,7 @@ namespace ResolutionTray
                         info.Scaling = t.Scaling;
                     }
                     if (info.MonitorName == null) info.MonitorName = GetMonitorDeviceString(dd.DeviceName);
-                    if (info.Connection == null) info.Connection = "Nieznane";
+                    if (info.Connection == null) info.Connection = L.T("Nieznane", "Unknown");
 
                     FillModeInfo(info);
                     FillScreenInfo(info);
@@ -273,14 +273,14 @@ namespace ResolutionTray
                 case 6: return "LVDS";
                 case 9: return "SDI";
                 case 10: return "DisplayPort";
-                case 11: return "DisplayPort (wbudowany)";
+                case 11: return L.T("DisplayPort (wbudowany)", "DisplayPort (embedded)");
                 case 12: return "UDI";
-                case 13: return "UDI (wbudowany)";
+                case 13: return L.T("UDI (wbudowany)", "UDI (embedded)");
                 case 15: return "Miracast";
-                case 16: return "Pośrednie (przewodowe)";
-                case 17: return "Pośrednie (wirtualne)";
-                case 0x80000000: return "Wbudowany ekran";
-                default: return "Inne";
+                case 16: return L.T("Pośrednie (przewodowe)", "Indirect (wired)");
+                case 17: return L.T("Pośrednie (wirtualne)", "Indirect (virtual)");
+                case 0x80000000: return L.T("Wbudowany ekran", "Built-in display");
+                default: return L.T("Inne", "Other");
             }
         }
 
@@ -416,20 +416,20 @@ namespace ResolutionTray
         {
             switch (code)
             {
-                case ERROR_DISPLAY_CONFIG: return "Nie udało się odczytać konfiguracji ekranów (DisplayConfig).";
-                case 5: return "Brak dostępu do zmiany konfiguracji ekranu (np. ekran blokady lub sesja zdalna).";
-                case 31: return "Sterownik karty graficznej odrzucił tę konfigurację.";
-                case 50: return "Sterownik nie obsługuje tej rozdzielczości przy natywnym sygnale.";
-                case 87: return "Sterownik nie przyjął tej rozdzielczości przy natywnym sygnale. Dodaj ją w zakładce „Własne rozdzielczości”.";
-                case 1610: return "Nieprawidłowa konfiguracja ekranów.";
-                case 1: return "Wymagany jest restart komputera, aby zastosować zmianę.";
-                case -1: return "Sterownik karty graficznej nie zastosował trybu.";
-                case -2: return "Ten tryb nie jest obsługiwany przez ekran.";
-                case -3: return "Nie udało się zapisać ustawień w rejestrze.";
-                case -4: return "Nieprawidłowe flagi.";
-                case -5: return "Nieprawidłowy parametr.";
-                case -6: return "Karta graficzna jest zajęta (np. przez grę pełnoekranową).";
-                default: return "Nieznany błąd (kod " + code + ").";
+                case ERROR_DISPLAY_CONFIG: return L.T("Nie udało się odczytać konfiguracji ekranów (DisplayConfig).", "Could not read the display configuration (DisplayConfig).");
+                case 5: return L.T("Brak dostępu do zmiany konfiguracji ekranu (np. ekran blokady lub sesja zdalna).", "No access to change the display configuration (e.g. lock screen or remote session).");
+                case 31: return L.T("Sterownik karty graficznej odrzucił tę konfigurację.", "The graphics driver rejected this configuration.");
+                case 50: return L.T("Sterownik nie obsługuje tej rozdzielczości przy natywnym sygnale.", "The driver does not support this resolution with the native signal.");
+                case 87: return L.T("Sterownik nie przyjął tej rozdzielczości przy natywnym sygnale. Dodaj ją w sekcji „Własne rozdzielczości”.", "The driver did not accept this resolution with the native signal. Add it in the Custom resolutions section.");
+                case 1610: return L.T("Nieprawidłowa konfiguracja ekranów.", "Invalid display configuration.");
+                case 1: return L.T("Wymagany jest restart komputera, aby zastosować zmianę.", "A restart is required to apply this change.");
+                case -1: return L.T("Sterownik karty graficznej nie zastosował trybu.", "The graphics driver did not apply the mode.");
+                case -2: return L.T("Ten tryb nie jest obsługiwany przez ekran.", "This mode is not supported by the display.");
+                case -3: return L.T("Nie udało się zapisać ustawień w rejestrze.", "Could not save the settings to the registry.");
+                case -4: return L.T("Nieprawidłowe flagi.", "Invalid flags.");
+                case -5: return L.T("Nieprawidłowy parametr.", "Invalid parameter.");
+                case -6: return L.T("Karta graficzna jest zajęta (np. przez grę pełnoekranową).", "The graphics card is busy (e.g. a full-screen game).");
+                default: return L.T("Nieznany błąd (kod ", "Unknown error (code ") + code + ").";
             }
         }
     }

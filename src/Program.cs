@@ -10,8 +10,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("ResolutionTray")]
 [assembly: AssemblyProduct("ResolutionTray")]
 [assembly: AssemblyDescription("Zmiana rozdzielczości i odświeżania z zasobnika systemowego")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]
 
 namespace ResolutionTray
 {

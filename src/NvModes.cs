@@ -214,11 +214,11 @@ namespace ResolutionTray
         {
             switch (code)
             {
-                case ExitOk: return "Gotowe.";
-                case ExitNoNvidia: return "Nie znaleziono karty NVIDIA z listą trybów (NV_Modes).";
-                case ExitRegistryError: return "Nie udało się zapisać listy trybów w rejestrze sterownika.";
-                case ExitRestartFailed: return "Zapisano, ale nie udało się ponownie uruchomić sterownika. Uruchom ponownie komputer.";
-                default: return "Nieznany błąd (kod " + code + ").";
+                case ExitOk: return L.T("Gotowe.", "Done.");
+                case ExitNoNvidia: return L.T("Nie znaleziono karty NVIDIA z listą trybów (NV_Modes).", "No NVIDIA card with a mode list (NV_Modes) was found.");
+                case ExitRegistryError: return L.T("Nie udało się zapisać listy trybów w rejestrze sterownika.", "Could not write the mode list to the driver registry.");
+                case ExitRestartFailed: return L.T("Zapisano, ale nie udało się ponownie uruchomić sterownika. Uruchom ponownie komputer.", "Saved, but the driver could not be restarted. Restart your computer.");
+                default: return L.T("Nieznany błąd (kod ", "Unknown error (code ") + code + ").";
             }
         }
     }

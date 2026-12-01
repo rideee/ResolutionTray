@@ -6,20 +6,23 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace ResolutionTray
 {
-    // Okno główne: monitory, tryby ekranu, własne rozdzielczości i ustawienia.
+    // Okno główne: menu boczne i ekrany (monitory, własne rozdzielczości, opcje, info, pomoc).
     internal sealed class MainForm : Form
     {
+        public enum Page { Displays, Custom, Options, Info, Help }
+
         private static int S(int px) { return Theme.S(px); }
 
+        private Page _page = Page.Displays;
         private List<DisplayInfo> _displays = new List<DisplayInfo>();
         private string _device;          // wybrany ekran
-        private int _tab;                // 0 = tryby, 1 = własne rozdzielczości
         private string _rowKey;          // wybrana rozdzielczość na liście
         private int _hz;                 // wybrane odświeżanie
         private bool _changing;          // trwa zmiana trybu
@@ -27,24 +30,36 @@ namespace ResolutionTray
         private string _customMessage;
         private Color _customMessageColor;
 
-        // zakładka "Tryby"
+        // ekran "Monitory"
         private ModeList _modeList;
         private FlowLayoutPanel _hzFlow;
         private Label _status;
         private FlatButton _apply;
 
-        // zakładka "Własne rozdzielczości"
+        // ekran "Własne rozdzielczości"
         private TextBox _wBox, _hBox;
 
         private readonly Icon _bigIcon = TrayApp.LoadAppIcon(new Size(64, 64));
 
-        private static string BackupPath
+        public const string RepoUrl = "https://github.com/rideee/ResolutionTray";
+
+        public static string Version
         {
             get
             {
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "ResolutionTray", "NV_Modes_backup.txt");
+                Version v = Assembly.GetExecutingAssembly().GetName().Version;
+                return v.Major + "." + v.Minor + "." + v.Build;
             }
+        }
+
+        private static string DataFolder
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ResolutionTray"); }
+        }
+
+        private static string BackupPath
+        {
+            get { return Path.Combine(DataFolder, "NV_Modes_backup.txt"); }
         }
 
         public MainForm()
@@ -54,15 +69,22 @@ namespace ResolutionTray
             AutoScaleMode = AutoScaleMode.None;
             Font = Theme.UiFont(9.75f);
             StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(S(1120), S(920));
-            MinimumSize = new Size(S(980), S(720));
+            Size = new Size(S(1260), S(920));
+            MinimumSize = new Size(S(1120), S(740));
             DoubleBuffered = true;
 
             LoadData();
             BuildUi();
 
             Theme.Changed += OnThemeChanged;
+            L.Changed += OnLanguageChanged;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        }
+
+        public void ShowPage(Page page)
+        {
+            _page = page;
+            if (IsHandleCreated) Later(BuildUi);
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -74,6 +96,7 @@ namespace ResolutionTray
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             Theme.Changed -= OnThemeChanged;
+            L.Changed -= OnLanguageChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             base.OnFormClosed(e);
         }
@@ -93,6 +116,11 @@ namespace ResolutionTray
         private void OnThemeChanged(object sender, EventArgs e)
         {
             Later(delegate { Theme.StyleWindow(this); BuildUi(); });
+        }
+
+        private void OnLanguageChanged(object sender, EventArgs e)
+        {
+            Later(RefreshAll);
         }
 
         private void OnDisplaySettingsChanged(object sender, EventArgs e)
@@ -123,14 +151,6 @@ namespace ResolutionTray
             get { return _displays.FirstOrDefault(d => d.DeviceName == _device); }
         }
 
-        private static string Plural(int n, string one, string few, string many)
-        {
-            if (n == 1) return one;
-            int m10 = n % 10, m100 = n % 100;
-            if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-            return many;
-        }
-
         // Dokłada kontrolki od góry do dołu (Dock=Top) i jedną wypełniającą resztę.
         private static void Stack(Control parent, Control fill, params Control[] topToBottom)
         {
@@ -153,7 +173,20 @@ namespace ResolutionTray
             return l;
         }
 
-        // ================================================================== Budowanie interfejsu
+        private static Panel Spacer(int height, Color back)
+        {
+            Panel p = new Panel();
+            p.Height = height;
+            p.BackColor = back;
+            return p;
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try { Process.Start(url); } catch { }
+        }
+
+        // ================================================================== Szkielet okna
 
         private void BuildUi()
         {
@@ -167,49 +200,150 @@ namespace ResolutionTray
             BackColor = p.Background;
             ForeColor = p.Text;
 
-            Control right = BuildRight();
-            Control left = BuildLeft();
-            Control header = BuildHeader();
-            Controls.Add(right);
-            Controls.Add(left);
-            Controls.Add(header);
+            Control content = BuildContent();
+            Control nav = BuildNav();
+            Controls.Add(content);
+            Controls.Add(nav);
             ResumeLayout(true);
         }
 
-        private Control BuildHeader()
+        private Control BuildNav()
         {
             Palette p = Theme.Current;
-            Panel header = new Panel();
-            header.Dock = DockStyle.Top;
-            header.Height = S(84);
-            header.BackColor = p.Background;
-            int n = _displays.Count;
-            string summary = n + " " + Plural(n, "monitor", "monitory", "monitorów") + "  \u00B7  " +
-                             string.Join(", ", _displays.Select(d => d.AdapterName).Distinct());
-            header.Paint += (s, e) =>
+            Panel nav = new Panel();
+            nav.Dock = DockStyle.Left;
+            nav.Width = S(236);
+            nav.BackColor = p.Surface;
+            string gpu = string.Join(", ", _displays.Select(d => d.AdapterName).Distinct());
+            nav.Paint += (s, e) =>
             {
                 Graphics g = e.Graphics;
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                int x = S(24);
-                g.DrawIcon(_bigIcon, new Rectangle(x, S(22), S(40), S(40)));
-                TextRenderer.DrawText(g, "ResolutionTray", Theme.SemiBold(16f), new Point(x + S(52), S(18)), p.Text, p.Background);
-                TextRenderer.DrawText(g, "Rozdzielczość i odświeżanie Twoich ekranów", Theme.UiFont(9.25f),
-                    new Point(x + S(54), S(50)), p.TextMuted, p.Background);
-                TextRenderer.DrawText(g, summary, Theme.UiFont(9f),
-                    new Rectangle(0, S(22), header.Width - S(28), S(40)), p.TextMuted, p.Background,
-                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                g.DrawIcon(_bigIcon, new Rectangle(S(20), S(22), S(36), S(36)));
+                TextRenderer.DrawText(g, "ResolutionTray", Theme.SemiBold(13f), new Point(S(64), S(19)), p.Text, p.Surface);
+                TextRenderer.DrawText(g, "v" + Version, Theme.UiFont(8.5f), new Point(S(65), S(43)), p.TextMuted, p.Surface);
+                using (Pen pen = new Pen(p.Border)) g.DrawLine(pen, nav.Width - 1, 0, nav.Width - 1, nav.Height);
+                TextRenderer.DrawText(g, gpu, Theme.UiFont(8.25f),
+                    new Rectangle(S(20), nav.Height - S(44), nav.Width - S(40), S(30)), p.TextMuted, p.Surface,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             };
-            return header;
+
+            int y = S(88);
+            AddNavItem(nav, L.T("Monitory", "Displays"), NavIcon.Displays, Page.Displays, ref y);
+            AddNavItem(nav, L.T("Własne rozdzielczości", "Custom resolutions"), NavIcon.Custom, Page.Custom, ref y);
+            y += S(14);
+            AddNavItem(nav, L.T("Opcje", "Options"), NavIcon.Options, Page.Options, ref y);
+            AddNavItem(nav, L.T("Info", "About"), NavIcon.Info, Page.Info, ref y);
+            AddNavItem(nav, L.T("Pomoc", "Help"), NavIcon.Help, Page.Help, ref y);
+            return nav;
         }
 
-        private Control BuildLeft()
+        private void AddNavItem(Control nav, string text, NavIcon icon, Page page, ref int y)
+        {
+            NavItem item = new NavItem(text, icon);
+            item.Location = new Point(S(20), y);
+            item.Selected = _page == page;
+            item.Click += delegate { if (_page != page) { _page = page; Later(BuildUi); } };
+            nav.Controls.Add(item);
+            y += item.Height + S(4);
+        }
+
+        private Control BuildContent()
         {
             Palette p = Theme.Current;
+            Panel content = new Panel();
+            content.Dock = DockStyle.Fill;
+            content.BackColor = p.Background;
+            content.Padding = new Padding(S(28), S(20), S(28), S(24));
+
+            string title, subtitle;
+            Control body;
+            switch (_page)
+            {
+                case Page.Custom:
+                    title = L.T("Własne rozdzielczości", "Custom resolutions");
+                    subtitle = L.T("Dodaj rozdzielczości, których sterownik nie ma na swojej liście", "Add resolutions that are not on the driver's list");
+                    body = Surface(BuildCustomPage());
+                    break;
+                case Page.Options:
+                    title = L.T("Opcje", "Options");
+                    subtitle = L.T("Wygląd, język i zachowanie aplikacji", "Appearance, language and behavior");
+                    body = BuildOptionsPage();
+                    break;
+                case Page.Info:
+                    title = L.T("Info", "About");
+                    subtitle = L.T("Do czego służy ResolutionTray i jak działa", "What ResolutionTray is for and how it works");
+                    body = BuildInfoPage();
+                    break;
+                case Page.Help:
+                    title = L.T("Pomoc", "Help");
+                    subtitle = L.T("Wskazówki, jak korzystać z aplikacji", "Tips on how to use the app");
+                    body = BuildHelpPage();
+                    break;
+                default:
+                    title = L.T("Monitory", "Displays");
+                    subtitle = L.T("Rozdzielczość i odświeżanie Twoich ekranów", "Resolution and refresh rate of your displays");
+                    body = BuildDisplaysPage();
+                    break;
+            }
+
+            Panel header = new Panel();
+            header.Height = S(72);
+            header.BackColor = p.Background;
+            header.Paint += (s, e) =>
+            {
+                TextRenderer.DrawText(e.Graphics, title, Theme.SemiBold(17f), new Point(-S(2), 0), p.Text, p.Background);
+                TextRenderer.DrawText(e.Graphics, subtitle, Theme.UiFont(9.5f), new Point(0, S(38)), p.TextMuted, p.Background);
+            };
+
+            Stack(content, body, header);
+            return content;
+        }
+
+        private static RoundedPanel Surface(Control inner)
+        {
+            Palette p = Theme.Current;
+            RoundedPanel surface = new RoundedPanel(p.Surface);
+            surface.BorderColor = p.Border;
+            surface.Radius = S(14);
+            surface.Padding = new Padding(S(20), S(16), S(20), S(18));
+            inner.Dock = DockStyle.Fill;
+            surface.Controls.Add(inner);
+            return surface;
+        }
+
+        // Przewijany panel ze stosem kart (Opcje, Info, Pomoc).
+        private static Panel ScrollStack(params Control[] cards)
+        {
+            Palette p = Theme.Current;
+            Panel scroll = new Panel();
+            scroll.AutoScroll = true;
+            scroll.BackColor = p.Background;
+            scroll.Padding = new Padding(0, 0, S(8), 0);
+            scroll.HandleCreated += delegate { Theme.ThemeScrollbars(scroll); };
+            List<Control> list = new List<Control>();
+            foreach (Control c in cards)
+            {
+                list.Add(c);
+                list.Add(Spacer(S(14), p.Background));
+            }
+            Stack(scroll, null, list.ToArray());
+            return scroll;
+        }
+
+        // ================================================================== Ekran: monitory
+
+        private Control BuildDisplaysPage()
+        {
+            Palette p = Theme.Current;
+            Panel page = new Panel();
+            page.BackColor = p.Background;
+
             Panel left = new Panel();
             left.Dock = DockStyle.Left;
-            left.Width = S(348);
+            left.Width = S(320);
             left.BackColor = p.Background;
-            left.Padding = new Padding(S(24), 0, S(8), S(20));
+            left.Padding = new Padding(0, 0, S(16), 0);
 
             FlowLayoutPanel flow = new FlowLayoutPanel();
             flow.Dock = DockStyle.Fill;
@@ -219,7 +353,8 @@ namespace ResolutionTray
             flow.BackColor = p.Background;
             flow.HandleCreated += delegate { Theme.ThemeScrollbars(flow); };
 
-            SectionHeader monHdr = new SectionHeader("MONITORY", _displays.Count + " " + Plural(_displays.Count, "wykryty", "wykryte", "wykrytych"));
+            SectionHeader monHdr = new SectionHeader(L.T("MONITORY", "DISPLAYS"),
+                L.Count(_displays.Count, "wykryty", "wykryte", "wykrytych", "detected", "detected"));
             monHdr.Width = S(288);
             monHdr.Margin = new Padding(0, 0, 0, S(4));
             flow.Controls.Add(monHdr);
@@ -239,150 +374,16 @@ namespace ResolutionTray
                 };
                 flow.Controls.Add(card);
             }
-
-            SectionHeader setHdr = new SectionHeader("USTAWIENIA", null);
-            setHdr.Width = S(288);
-            setHdr.Margin = new Padding(0, S(14), 0, S(4));
-            flow.Controls.Add(setHdr);
-            flow.Controls.Add(BuildSettingsCard());
-
             left.Controls.Add(flow);
-            return left;
-        }
 
-        private Control BuildSettingsCard()
-        {
-            Palette p = Theme.Current;
-            int w = S(288), pad = S(16);
-            RoundedPanel card = new RoundedPanel(p.Card);
-            card.BorderColor = p.Border;
-            card.Size = new Size(w, S(380));
-            card.Margin = new Padding(0);
-
-            Label themeLbl = MakeLabel("Motyw", Theme.SemiBold(9.75f), p.Text);
-            themeLbl.SetBounds(pad, S(14), w - 2 * pad, S(22));
-            card.Controls.Add(themeLbl);
-
-            string[] names = { "Ciemny", "Jasny", "Systemowy" };
-            ThemeMode[] modes = { ThemeMode.Dark, ThemeMode.Light, ThemeMode.System };
-            int gap = S(6);
-            int chipW = (w - 2 * pad - 2 * gap) / 3;
-            for (int i = 0; i < 3; i++)
-            {
-                Chip chip = new Chip(names[i], modes[i]);
-                chip.Font = Theme.SemiBold(9f);
-                chip.SetBounds(pad + i * (chipW + gap), S(42), chipW, S(32));
-                chip.Selected = Theme.Mode == modes[i];
-                ThemeMode m = modes[i];
-                chip.Click += delegate { Theme.SetMode(m); };
-                card.Controls.Add(chip);
-            }
-
-            AddToggleRow(card, S(92), "Zawsze natywny sygnał", "Skalowanie na GPU, pełne odświeżanie",
-                AppSettings.GpuScaling, v => { AppSettings.GpuScaling = v; _rowKey = null; Later(BuildUi); });
-
-            Label scLbl = MakeLabel("Skalowanie obrazu", Theme.SemiBold(9.75f), p.Text);
-            scLbl.SetBounds(pad, S(148), w - 2 * pad, S(22));
-            card.Controls.Add(scLbl);
-            string[] scNames = { "Proporcje", "Rozciągnij", "Środek" };
-            uint[] scModes = { NativeMethods.DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX, NativeMethods.DISPLAYCONFIG_SCALING_STRETCHED,
-                               NativeMethods.DISPLAYCONFIG_SCALING_CENTERED };
-            for (int i = 0; i < 3; i++)
-            {
-                Chip chip = new Chip(scNames[i], scModes[i]);
-                chip.Font = Theme.SemiBold(9f);
-                chip.SetBounds(pad + i * (chipW + gap), S(176), chipW, S(32));
-                chip.Selected = AppSettings.ScalingMode == scModes[i];
-                chip.Enabled = AppSettings.GpuScaling;
-                uint m = scModes[i];
-                chip.Click += delegate
-                {
-                    if (AppSettings.ScalingMode == m) return;
-                    Later(delegate
-                    {
-                        _changing = true;
-                        try { ModeChanger.SetScaling(this, m); }
-                        finally { _changing = false; }
-                        RefreshAll();
-                    });
-                };
-                card.Controls.Add(chip);
-            }
-
-            AddToggleRow(card, S(222), "Pytaj o potwierdzenie zmian", "Bez odpowiedzi tryb wraca po 15 s",
-                AppSettings.AskConfirmation, v => AppSettings.AskConfirmation = v);
-            AddToggleRow(card, S(278), "Uruchamiaj razem z Windows", "Ikona pojawi się w zasobniku",
-                AppSettings.AutoStart, v =>
-                {
-                    try { AppSettings.AutoStart = v; }
-                    catch (Exception ex) { ThemedDialog.Info(this, "Autostart", "Nie udało się zmienić autostartu: " + ex.Message); }
-                });
-
-            LinkText link = new LinkText("Ustawienia ekranu Windows  \u2197");
-            link.Location = new Point(pad, S(340));
-            link.Click += delegate { try { Process.Start("ms-settings:display"); } catch { } };
-            card.Controls.Add(link);
-            return card;
-        }
-
-        private void AddToggleRow(Control card, int y, string title, string sub, bool value, Action<bool> onChange)
-        {
-            Palette p = Theme.Current;
-            int pad = S(16);
-            ToggleSwitch t = new ToggleSwitch();
-            t.Checked = value;
-            t.Location = new Point(card.Width - pad - t.Width, y + S(10));
-            t.CheckedChanged += delegate { onChange(t.Checked); };
-
-            int textW = card.Width - 2 * pad - t.Width - S(8);
-            Label l1 = MakeLabel(title, Theme.SemiBold(9.75f), p.Text);
-            l1.SetBounds(pad, y, textW, S(22));
-            Label l2 = MakeLabel(sub, Theme.UiFont(8.5f), p.TextMuted);
-            l2.SetBounds(pad, y + S(22), textW, S(20));
-
-            card.Controls.Add(l1);
-            card.Controls.Add(l2);
-            card.Controls.Add(t);
-        }
-
-        private Control BuildRight()
-        {
-            Palette p = Theme.Current;
-            Panel right = new Panel();
-            right.Dock = DockStyle.Fill;
-            right.BackColor = p.Background;
-            right.Padding = new Padding(S(8), 0, S(24), S(20));
-
-            RoundedPanel surface = new RoundedPanel(p.Surface);
-            surface.BorderColor = p.Border;
-            surface.Radius = S(14);
-            surface.Padding = new Padding(S(20), S(16), S(20), S(18));
-
-            Panel tabs = new Panel();
-            tabs.Height = S(52);
-            tabs.BackColor = p.Surface;
-            Chip t1 = new Chip("Tryby ekranu", 0);
-            Chip t2 = new Chip("Własne rozdzielczości", 1);
-            t1.Selected = _tab == 0;
-            t2.Selected = _tab == 1;
-            t1.Location = new Point(0, 0);
-            t2.Location = new Point(t1.Right + S(8), 0);
-            t1.Click += delegate { if (_tab != 0) { _tab = 0; Later(BuildUi); } };
-            t2.Click += delegate { if (_tab != 1) { _tab = 1; Later(BuildUi); } };
-            tabs.Controls.Add(t1);
-            tabs.Controls.Add(t2);
-
-            Control content = _tab == 0 ? BuildModesTab() : BuildCustomTab();
-            Stack(surface, content, tabs);
-
+            Control surface = Surface(BuildModesPanel());
             surface.Dock = DockStyle.Fill;
-            right.Controls.Add(surface);
-            return right;
+            page.Controls.Add(surface);
+            page.Controls.Add(left);
+            return page;
         }
 
-        // ================================================================== Zakładka: tryby ekranu
-
-        private Control BuildModesTab()
+        private Control BuildModesPanel()
         {
             Palette p = Theme.Current;
             Panel panel = new Panel();
@@ -391,40 +392,42 @@ namespace ResolutionTray
             DisplayInfo d = Selected;
             if (d == null)
             {
-                Label none = MakeLabel("Nie wykryto żadnego monitora.", Theme.UiFont(10f), p.TextMuted);
+                Label none = MakeLabel(L.T("Nie wykryto żadnego monitora.", "No display detected."), Theme.UiFont(10f), p.TextMuted);
                 none.TextAlign = ContentAlignment.MiddleCenter;
                 none.Dock = DockStyle.Fill;
                 panel.Controls.Add(none);
                 return panel;
             }
 
-            InfoPanel info = new InfoPanel();
-            info.Title = d.MonitorName;
-            info.Subtitle = "Ekran " + d.Number + (d.IsPrimary ? " \u00B7 główny" : "") + " \u00B7 " + d.AdapterName + " \u00B7 " + d.DeviceName.Replace(@"\\.\", "");
             bool gpu = AppSettings.GpuScaling;
             List<ResolutionOption> options = DisplayManager.Options(d, gpu);
-            int resCount = options.Count;
+            HashSet<string> favorites = new HashSet<string>(AppSettings.Favorites);
+            HashSet<string> custom = new HashSet<string>(AppSettings.CustomResolutions);
+
+            InfoPanel info = new InfoPanel();
+            info.Title = d.MonitorName;
+            info.Subtitle = L.T("Ekran ", "Display ") + d.Number + (d.IsPrimary ? " \u00B7 " + L.T("główny", "primary") : "") +
+                            " \u00B7 " + d.AdapterName + " \u00B7 " + d.DeviceName.Replace(@"\\.\", "");
             string signal = d.SignalWidth > 0
                 ? DisplayMode.Format(d.SignalWidth, d.SignalHeight) + " @ " +
                   (d.ExactRefresh > 0 ? d.ExactRefresh.ToString("0.00", CultureInfo.CurrentCulture) : d.Current.Frequency.ToString()) + " Hz"
-                : "—";
-            info.Items.Add(new KeyValuePair<string, string>("Rozdzielczość pulpitu",
-                d.Current.ResolutionText + "  ·  " + DisplayMode.Aspect(d.Current.Width, d.Current.Height)));
-            info.Items.Add(new KeyValuePair<string, string>("Sygnał do monitora", signal));
-            info.Items.Add(new KeyValuePair<string, string>("Natywna rozdzielczość",
-                d.Native.ResolutionText + "  ·  " + DisplayMode.Aspect(d.Native.Width, d.Native.Height)));
-            info.Items.Add(new KeyValuePair<string, string>("Złącze", d.Connection));
-            info.Items.Add(new KeyValuePair<string, string>("Skalowanie obrazu", d.ScalingText));
-            info.Items.Add(new KeyValuePair<string, string>("Skalowanie Windows (DPI)", d.ScalePercent + "%"));
-            info.Items.Add(new KeyValuePair<string, string>("Orientacja", d.OrientationText));
-            info.Items.Add(new KeyValuePair<string, string>("Pozycja na pulpicie", d.Bounds.X + ", " + d.Bounds.Y));
-            info.Items.Add(new KeyValuePair<string, string>("Dostępne rozdzielczości",
-                resCount + " " + Plural(resCount, "rozdzielczość", "rozdzielczości", "rozdzielczości") +
-                (gpu ? "  ·  wszystkie do " + d.MaxFrequency + " Hz" : "")));
+                : "\u2014";
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Rozdzielczość pulpitu", "Desktop resolution"),
+                d.Current.ResolutionText + "  \u00B7  " + DisplayMode.Aspect(d.Current.Width, d.Current.Height)));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Sygnał do monitora", "Signal to monitor"), signal));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Natywna rozdzielczość", "Native resolution"),
+                d.Native.ResolutionText + "  \u00B7  " + DisplayMode.Aspect(d.Native.Width, d.Native.Height)));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Złącze", "Connection"), d.Connection));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Skalowanie obrazu", "Image scaling"), d.ScalingText));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Skalowanie Windows (DPI)", "Windows scaling (DPI)"), d.ScalePercent + "%"));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Orientacja", "Orientation"), d.OrientationText));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Pozycja na pulpicie", "Desktop position"), d.Bounds.X + ", " + d.Bounds.Y));
+            info.Items.Add(new KeyValuePair<string, string>(L.T("Dostępne rozdzielczości", "Available resolutions"),
+                L.Count(options.Count, "rozdzielczość", "rozdzielczości", "rozdzielczości", "resolution", "resolutions") +
+                ""));
 
-            SectionHeader resHdr = new SectionHeader("ROZDZIELCZOŚĆ PULPITU",
-                gpu ? "Monitor zawsze dostaje " + d.Native.ResolutionText + "  ·  dwuklik = zastosuj"
-                    : "Kliknij dwukrotnie, aby od razu zastosować");
+            SectionHeader resHdr = new SectionHeader(L.T("ROZDZIELCZOŚĆ PULPITU", "DESKTOP RESOLUTION"),
+                L.T("\u2665 = ulubione w menu traya  \u00B7  dwuklik = zastosuj", "\u2665 = favorite in the tray menu  \u00B7  double-click = apply"));
             resHdr.Height = S(48);
 
             RoundedPanel listHost = new RoundedPanel(p.Card);
@@ -434,7 +437,6 @@ namespace ResolutionTray
             _modeList.Dock = DockStyle.Fill;
             listHost.Controls.Add(_modeList);
 
-            HashSet<string> custom = new HashSet<string>(AppSettings.CustomResolutions);
             foreach (ResolutionOption o in options)
             {
                 ModeRow row = new ModeRow();
@@ -444,6 +446,7 @@ namespace ResolutionTray
                 row.IsCurrent = o.Width == d.Current.Width && o.Height == d.Current.Height;
                 row.IsNative = o.Width == d.Native.Width && o.Height == d.Native.Height;
                 row.IsCustom = custom.Contains(row.Key);
+                row.IsFavorite = favorites.Contains(row.Key);
                 _modeList.Items.Add(row);
             }
 
@@ -453,7 +456,9 @@ namespace ResolutionTray
             footer.Height = S(150);
             footer.BackColor = p.Surface;
 
-            SectionHeader hzHdr = new SectionHeader("CZĘSTOTLIWOŚĆ ODŚWIEŻANIA", "Dla wybranej rozdzielczości");
+            SectionHeader hzHdr = new SectionHeader(L.T("CZĘSTOTLIWOŚĆ ODŚWIEŻANIA", "REFRESH RATE"),
+                gpu ? L.T("Monitor zawsze dostaje ", "The monitor always receives ") + d.Native.ResolutionText
+                    : L.T("Dla wybranej rozdzielczości", "For the selected resolution"));
             hzHdr.Height = S(48);
             _hzFlow = new FlowLayoutPanel();
             _hzFlow.Height = S(40);
@@ -467,7 +472,7 @@ namespace ResolutionTray
             _status = MakeLabel("", Theme.SemiBold(10f), p.TextMuted);
             _status.TextAlign = ContentAlignment.MiddleLeft;
             _status.Dock = DockStyle.Fill;
-            _apply = new FlatButton("Zastosuj", true);
+            _apply = new FlatButton(L.T("Zastosuj", "Apply"), true);
             _apply.Width = Math.Max(_apply.Width, S(140));
             _apply.Dock = DockStyle.Right;
             _apply.Click += delegate { ApplySelected(); };
@@ -489,7 +494,15 @@ namespace ResolutionTray
             if (sel < 0 && _modeList.Items.Count > 0) sel = 0;
             if (_rowKey == null) _hz = d.Current.Frequency;
             _modeList.SelectedIndexChanged += delegate { OnRowSelected(); };
-            _modeList.DoubleClick += delegate { ApplySelected(); };
+            _modeList.DoubleClick += delegate
+            {
+                if (!_modeList.IsOverAction(_modeList.PointToClient(Cursor.Position))) ApplySelected();
+            };
+            _modeList.FavoriteToggled += (s, e) =>
+            {
+                e.Row.IsFavorite = AppSettings.ToggleFavorite(e.Row.Key);
+                _modeList.Invalidate();
+            };
             if (sel >= 0) _modeList.SelectedIndex = sel;
             else OnRowSelected();
             return panel;
@@ -556,14 +569,15 @@ namespace ResolutionTray
             bool gpu = AppSettings.GpuScaling;
             if (target.SameAs(d.Current))
             {
-                _status.Text = "✓  To jest bieżący tryb tego ekranu";
+                _status.Text = "\u2713  " + L.T("To jest bieżący tryb tego ekranu", "This is the current mode of this display");
                 _status.ForeColor = p.TextMuted;
                 _apply.Enabled = false;
             }
             else
             {
-                _status.Text = "Zostanie ustawione:  " + target.FullText +
-                    (gpu && !target.SameResolution(d.Native) ? "   (sygnał " + d.Native.ResolutionText + " @ " + _hz + " Hz)" : "");
+                _status.Text = L.T("Zostanie ustawione:  ", "Will be set:  ") + target.FullText +
+                    (gpu && !target.SameResolution(d.Native)
+                        ? "   (" + L.T("sygnał ", "signal ") + d.Native.ResolutionText + " @ " + _hz + " Hz)" : "");
                 _status.ForeColor = p.Text;
                 _apply.Enabled = true;
             }
@@ -582,9 +596,300 @@ namespace ResolutionTray
             Later(RefreshAll);
         }
 
-        // ================================================================== Zakładka: własne rozdzielczości
+        // ================================================================== Ekran: opcje
 
-        private Control BuildCustomTab()
+        private Control BuildOptionsPage()
+        {
+            Palette p = Theme.Current;
+            int favCount = AppSettings.Favorites.Count;
+
+            Control appearance = OptionSection(L.T("Wygląd", "Appearance"),
+                OptionRow(L.T("Motyw", "Theme"), L.T("Kolory okna, okien dialogowych i menu w trayu", "Colors of the window, dialogs and tray menu"),
+                    ChipGroup(new[] { L.T("Ciemny", "Dark"), L.T("Jasny", "Light"), L.T("Systemowy", "System") },
+                        new object[] { ThemeMode.Dark, ThemeMode.Light, ThemeMode.System }, Theme.Mode, true,
+                        v => Theme.SetMode((ThemeMode)v))),
+                OptionRow(L.T("Język", "Language"), L.T("Systemowy wybiera polski albo angielski według Windows", "System picks Polish or English based on Windows"),
+                    ChipGroup(new[] { "Polski", "English", L.T("Systemowy", "System") },
+                        new object[] { Language.Polish, Language.English, Language.System }, L.Setting, true,
+                        v => L.Set((Language)v))));
+
+            Control changing = OptionSection(L.T("Zmiana rozdzielczości", "Changing resolution"),
+                OptionRow(L.T("Zawsze natywny sygnał", "Always native signal"),
+                    L.T("Monitor dostaje cały czas natywny tryb, a karta skaluje obraz. Każda rozdzielczość ma pełne odświeżanie.",
+                        "The monitor always receives its native mode and the graphics card scales the image. Every resolution gets the full refresh rate."),
+                    Toggle(AppSettings.GpuScaling, v => { AppSettings.GpuScaling = v; _rowKey = null; Later(BuildUi); })),
+                OptionRow(L.T("Skalowanie obrazu", "Image scaling"),
+                    L.T("Jak obraz pulpitu jest dopasowany do ekranu przy natywnym sygnale", "How the desktop image fits the screen with the native signal"),
+                    ChipGroup(new[] { L.T("Proporcje", "Aspect"), L.T("Rozciągnij", "Stretch"), L.T("Środek", "Center") },
+                        new object[] { NativeMethods.DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX, NativeMethods.DISPLAYCONFIG_SCALING_STRETCHED,
+                                       NativeMethods.DISPLAYCONFIG_SCALING_CENTERED },
+                        AppSettings.ScalingMode, AppSettings.GpuScaling,
+                        v => Later(delegate
+                        {
+                            _changing = true;
+                            try { ModeChanger.SetScaling(this, (uint)v); }
+                            finally { _changing = false; }
+                            RefreshAll();
+                        }))),
+                OptionRow(L.T("Pytaj o potwierdzenie zmian", "Ask to confirm changes"),
+                    L.T("Bez odpowiedzi poprzedni tryb wraca sam - ochrona przed czarnym ekranem", "Without an answer the previous mode returns - protects against a black screen"),
+                    Toggle(AppSettings.AskConfirmation, v => { AppSettings.AskConfirmation = v; Later(BuildUi); })),
+                OptionRow(L.T("Czas na potwierdzenie", "Time to confirm"),
+                    L.T("Po tym czasie poprzedni tryb wraca automatycznie", "After this time the previous mode comes back automatically"),
+                    ChipGroup(new[] { "10 s", "15 s", "30 s" }, new object[] { 10, 15, 30 }, AppSettings.ConfirmSeconds, AppSettings.AskConfirmation,
+                        v => { AppSettings.ConfirmSeconds = (int)v; Later(BuildUi); })));
+
+            FlatButton clearFav = new FlatButton(L.T("Wyczyść", "Clear") + " (" + favCount + ")", false);
+            clearFav.Enabled = favCount > 0;
+            clearFav.Click += delegate { AppSettings.Favorites = new List<string>(); Later(BuildUi); };
+
+            Control tray = OptionSection(L.T("Menu w trayu", "Tray menu"),
+                OptionRow(L.T("Tylko ulubione w menu", "Only favorites in the menu"),
+                    L.T("Gdy masz ulubione, menu pokazuje tylko je i natywną rozdzielczość (resztę w podmenu)",
+                        "When you have favorites, the menu shows only them and the native resolution (the rest in a submenu)"),
+                    Toggle(AppSettings.TrayFavoritesOnly, v => AppSettings.TrayFavoritesOnly = v)),
+                OptionRow(L.T("Ulubione rozdzielczości", "Favorite resolutions"),
+                    favCount > 0
+                        ? string.Join(", ", AppSettings.Favorites.Select(Pretty))
+                        : L.T("Brak - dodaj je serduszkiem na liście w sekcji Monitory", "None - add them with the heart in the Displays list"),
+                    clearFav));
+
+            FlatButton winSettings = new FlatButton(L.T("Otwórz", "Open"), false);
+            winSettings.Click += delegate { OpenUrl("ms-settings:display"); };
+            FlatButton folder = new FlatButton(L.T("Otwórz folder", "Open folder"), false);
+            folder.Click += delegate
+            {
+                try { Directory.CreateDirectory(DataFolder); Process.Start("explorer.exe", "\"" + DataFolder + "\""); } catch { }
+            };
+
+            Control system = OptionSection(L.T("System", "System"),
+                OptionRow(L.T("Uruchamiaj razem z Windows", "Start with Windows"),
+                    L.T("Po starcie systemu aplikacja trafia od razu do traya", "After Windows starts, the app goes straight to the tray"),
+                    Toggle(AppSettings.AutoStart, v =>
+                    {
+                        try { AppSettings.AutoStart = v; }
+                        catch (Exception ex) { ThemedDialog.Info(this, L.T("Autostart", "Autostart"), ex.Message); }
+                    })),
+                OptionRow(L.T("Ustawienia ekranu Windows", "Windows display settings"),
+                    L.T("Systemowe ustawienia ekranów, HDR i skalowania", "System settings for displays, HDR and scaling"), winSettings),
+                OptionRow(L.T("Folder aplikacji", "App folder"),
+                    L.T("Kopia zapasowa listy trybów sterownika: ", "Backup of the driver mode list: ") + DataFolder, folder));
+
+            return ScrollStack(appearance, changing, tray, system);
+        }
+
+        private RoundedPanel OptionSection(string title, params Control[] rows)
+        {
+            Palette p = Theme.Current;
+            RoundedPanel card = new RoundedPanel(p.Card);
+            card.BorderColor = p.Border;
+            card.Padding = new Padding(S(22), S(14), S(22), S(6));
+            card.Width = S(900);
+
+            Label header = MakeLabel(title, Theme.SemiBold(11.5f), p.Text);
+            header.Height = S(36);
+            header.TextAlign = ContentAlignment.MiddleLeft;
+
+            List<Control> all = new List<Control> { header };
+            int h = header.Height;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                rows[i].Tag = i == 0 ? null : "line";
+                all.Add(rows[i]);
+                h += rows[i].Height;
+            }
+            Stack(card, null, all.ToArray());
+            card.Height = h + card.Padding.Vertical;
+            return card;
+        }
+
+        private Panel OptionRow(string title, string description, Control control)
+        {
+            Palette p = Theme.Current;
+            Panel row = new Panel();
+            row.BackColor = p.Card;
+            row.Size = new Size(S(856), S(72));
+            row.Paint += (s, e) =>
+            {
+                if (row.Tag == null) return;
+                using (Pen pen = new Pen(Theme.Blend(p.Card, p.Border, 0.7f)))
+                    e.Graphics.DrawLine(pen, 0, 0, row.Width, 0);
+            };
+
+            Label t = MakeLabel(title, Theme.SemiBold(10f), p.Text);
+            Label d = MakeLabel(description, Theme.UiFont(8.75f), p.TextMuted);
+            row.Controls.Add(control);
+            row.Controls.Add(t);
+            row.Controls.Add(d);
+
+            // Układ ręczny: kontrolka przy prawej krawędzi, tekst w pozostałym miejscu.
+            EventHandler layout = delegate
+            {
+                control.Location = new Point(Math.Max(0, row.Width - control.Width), (row.Height - control.Height) / 2);
+                int textW = Math.Max(0, row.Width - control.Width - S(24));
+                t.SetBounds(0, S(14), textW, S(22));
+                d.SetBounds(0, S(38), textW, S(20));
+            };
+            row.Resize += layout;
+            layout(null, EventArgs.Empty);
+            return row;
+        }
+
+        private static Control Toggle(bool value, Action<bool> onChange)
+        {
+            ToggleSwitch t = new ToggleSwitch();
+            t.Checked = value;
+            t.CheckedChanged += delegate { onChange(t.Checked); };
+            return t;
+        }
+
+        private static Control ChipGroup(string[] names, object[] values, object selected, bool enabled, Action<object> onSelect)
+        {
+            Palette p = Theme.Current;
+            Panel group = new Panel();
+            group.BackColor = p.Card;
+            int x = 0, gap = S(6);
+            foreach (int i in Enumerable.Range(0, names.Length))
+            {
+                Chip chip = new Chip(names[i], values[i]);
+                chip.Font = Theme.SemiBold(9f);
+                chip.Width = Math.Max(chip.Width, S(96));
+                chip.Location = new Point(x, 0);
+                chip.Selected = values[i].Equals(selected);
+                chip.Enabled = enabled;
+                object v = values[i];
+                chip.Click += delegate { if (!v.Equals(selected)) onSelect(v); };
+                group.Controls.Add(chip);
+                x += chip.Width + gap;
+            }
+            group.Size = new Size(x - gap, S(34));
+            return group;
+        }
+
+        // ================================================================== Ekrany: info i pomoc
+
+        // Karta z tytułem i tekstem; wysokość dopasowuje się do szerokości.
+        private static RoundedPanel ArticleCard(string title, string text, Control extra)
+        {
+            Palette p = Theme.Current;
+            RoundedPanel card = new RoundedPanel(p.Card);
+            card.BorderColor = p.Border;
+            card.Padding = new Padding(S(22), S(16), S(22), S(18));
+            card.Width = S(900);
+
+            Label header = MakeLabel(title, Theme.SemiBold(11.5f), p.Text);
+            header.Height = S(32);
+            TextBlock tb = new TextBlock(text, Theme.UiFont(9.75f), Theme.Blend(p.Text, p.TextMuted, 0.35f));
+            Panel gap = Spacer(extra != null ? S(10) : 0, p.Card);
+            if (extra != null) extra.Height = Math.Max(extra.Height, S(26));
+
+            if (extra != null) Stack(card, null, header, tb, gap, extra);
+            else Stack(card, null, header, tb);
+
+            EventHandler fit = delegate
+            {
+                card.Height = header.Height + tb.Height + gap.Height + (extra != null ? extra.Height : 0) + card.Padding.Vertical;
+            };
+            tb.SizeChanged += fit;
+            fit(null, EventArgs.Empty);
+            return card;
+        }
+
+        private Control BuildInfoPage()
+        {
+            string gpu = string.Join(", ", _displays.Select(d => d.AdapterName).Distinct());
+            string monitors = string.Join(", ", _displays.Select(d => d.MonitorName + " (" + d.Native.ResolutionText + ")"));
+
+            LinkText repo = new LinkText("github.com/rideee/ResolutionTray  \u2197");
+            repo.Click += delegate { OpenUrl(RepoUrl); };
+
+            return ScrollStack(
+                ArticleCard("ResolutionTray " + Version,
+                    L.T("Mała aplikacja w zasobniku systemowym do szybkiej zmiany rozdzielczości i częstotliwości odświeżania. " +
+                        "Wystarczy prawy klik na ikonę przy zegarze i wybór z listy - bez szukania w Ustawieniach Windows.",
+                        "A small system tray app for quickly changing resolution and refresh rate. " +
+                        "Just right-click the icon next to the clock and pick from the list - no digging through Windows Settings."),
+                    repo),
+                ArticleCard(L.T("Zamysł", "The idea"),
+                    L.T("• Szybko: wszystkie tryby, które obsługuje sterownik, są pod ręką w menu traya. Ulubione rozdzielczości skracają listę do tego, czego naprawdę używasz.\n" +
+                        "• Zawsze pełne odświeżanie: monitor dostaje cały czas swój natywny sygnał (np. 5120 × 1440 @ 240 Hz), a zmienia się tylko rozdzielczość pulpitu. " +
+                        "Obraz skaluje karta graficzna, więc gry i pulpit działają w wybranej rozdzielczości bez spadku do 60 Hz.\n" +
+                        "• Własne rozdzielczości: na kartach NVIDIA możesz dodać rozdzielczość, której nie ma na liście sterownika (np. 3440 × 1440 na ekranie 32:9).\n" +
+                        "• Bezpiecznie: każda zmiana czeka na potwierdzenie, a bez odpowiedzi poprzedni tryb wraca sam.",
+                        "• Fast: every mode your driver supports is right there in the tray menu. Favorite resolutions shorten the list to what you actually use.\n" +
+                        "• Always full refresh rate: the monitor keeps receiving its native signal (e.g. 5120 × 1440 @ 240 Hz) and only the desktop resolution changes. " +
+                        "The graphics card scales the image, so games and the desktop run at the chosen resolution without dropping to 60 Hz.\n" +
+                        "• Custom resolutions: on NVIDIA cards you can add a resolution the driver doesn't list (e.g. 3440 × 1440 on a 32:9 screen).\n" +
+                        "• Safe: every change waits for confirmation, and without an answer the previous mode comes back on its own."),
+                    null),
+                ArticleCard(L.T("Jak to działa", "How it works"),
+                    L.T("Lista trybów pochodzi z WinAPI (EnumDisplaySettings) - to te same tryby co w Ustawieniach Windows. " +
+                        "Przy natywnym sygnale aplikacja używa API DisplayConfig (SetDisplayConfig): zmienia tylko tryb źródła (pulpit), " +
+                        "a tryb celu (sygnał do monitora) zostawia w natywnym taktowaniu ze skalowaniem na GPU. " +
+                        "Własne rozdzielczości są dopisywane do listy trybów sterownika NVIDIA (wartość NV_Modes w rejestrze); " +
+                        "przed pierwszą zmianą aplikacja robi jej kopię zapasową i usuwa tylko wpisy, które sama dodała.",
+                        "The mode list comes from WinAPI (EnumDisplaySettings) - the same modes as in Windows Settings. " +
+                        "With the native signal, the app uses the DisplayConfig API (SetDisplayConfig): it changes only the source mode (the desktop) " +
+                        "and keeps the target mode (the signal to the monitor) at the native timing with GPU scaling. " +
+                        "Custom resolutions are added to the NVIDIA driver's mode list (the NV_Modes registry value); " +
+                        "before the first change the app backs it up, and it only removes entries it added itself."),
+                    null),
+                ArticleCard(L.T("Ten komputer", "This computer"),
+                    L.T("Karta graficzna: ", "Graphics card: ") + gpu + "\n" +
+                    L.T("Monitory: ", "Displays: ") + monitors + "\n" +
+                    L.T("Własne rozdzielczości: ", "Custom resolutions: ") +
+                    (NvModes.IsAvailable() ? L.T("dostępne (NVIDIA)", "available (NVIDIA)") : L.T("niedostępne (wymagana karta NVIDIA)", "not available (NVIDIA card required)")),
+                    null));
+        }
+
+        private Control BuildHelpPage()
+        {
+            return ScrollStack(
+                ArticleCard(L.T("Zmiana rozdzielczości", "Changing the resolution"),
+                    L.T("• Prawy klik na ikonę w trayu i wybierz rozdzielczość. Odświeżanie zmienisz w podmenu „Odświeżanie”.\n" +
+                        "• Dwuklik na ikonę otwiera to okno. W sekcji Monitory wybierz rozdzielczość, częstotliwość i kliknij „Zastosuj” (albo kliknij dwukrotnie wiersz).\n" +
+                        "• Przy kilku monitorach każdy ma własne podmenu w trayu i własną kartę w sekcji Monitory.",
+                        "• Right-click the tray icon and pick a resolution. Change the refresh rate in the Refresh rate submenu.\n" +
+                        "• Double-click the icon to open this window. In Displays, pick a resolution and refresh rate, then click Apply (or double-click the row).\n" +
+                        "• With several monitors, each one has its own submenu in the tray and its own card in Displays."),
+                    null),
+                ArticleCard(L.T("Ulubione", "Favorites"),
+                    L.T("Kliknij serduszko przy rozdzielczości na liście. Gdy masz co najmniej jedną ulubioną, menu w trayu pokazuje tylko ulubione i natywną rozdzielczość monitora. " +
+                        "Pozostałe są w podmenu „Wszystkie rozdzielczości”. To zachowanie możesz wyłączyć w Opcjach.",
+                        "Click the heart next to a resolution in the list. When you have at least one favorite, the tray menu shows only your favorites and the monitor's native resolution. " +
+                        "The rest are in the All resolutions submenu. You can turn this off in Options."),
+                    null),
+                ArticleCard(L.T("Pełne odświeżanie (np. 240 Hz)", "Full refresh rate (e.g. 240 Hz)"),
+                    L.T("Włącz w Opcjach „Zawsze natywny sygnał” (domyślnie włączone). Monitor zostaje w natywnym trybie, a obraz skaluje karta graficzna. " +
+                        "W sekcji Monitory pole „Sygnał do monitora” pokazuje, co monitor faktycznie dostaje. Sposób skalowania (proporcje, rozciągnięcie, środek) też ustawisz w Opcjach.",
+                        "Turn on Always native signal in Options (on by default). The monitor stays in its native mode and the graphics card scales the image. " +
+                        "In Displays, the Signal to monitor field shows what the monitor actually receives. You can also set the scaling style (aspect, stretch, center) in Options."),
+                    null),
+                ArticleCard(L.T("Własne rozdzielczości (NVIDIA)", "Custom resolutions (NVIDIA)"),
+                    L.T("1. W sekcji „Własne rozdzielczości” wpisz szerokość i wysokość, kliknij „Dodaj”.\n" +
+                        "2. Kliknij „Zapisz w sterowniku” i zgódź się na uprawnienia administratora.\n" +
+                        "3. Wybierz „Zapisz i uruchom ponownie sterownik” - ekran zgaśnie na kilka sekund.\n" +
+                        "Rozdzielczość nie może być większa od natywnej. Po aktualizacji sterownika lista może się wyczyścić - wtedy zapisz ją ponownie.",
+                        "1. In Custom resolutions, enter a width and height and click Add.\n" +
+                        "2. Click Save to driver and allow administrator rights.\n" +
+                        "3. Choose Save and restart driver - the screen goes black for a few seconds.\n" +
+                        "A resolution can't be larger than the native one. A driver update may clear the list - just save it again."),
+                    null),
+                ArticleCard(L.T("Coś poszło nie tak", "Something went wrong"),
+                    L.T("• Czarny ekran albo zły obraz po zmianie: nic nie klikaj - po kilkunastu sekundach poprzedni tryb wróci sam. Klawisz Esc też przywraca.\n" +
+                        "• Rozdzielczość działa tylko w 60 Hz: włącz „Zawsze natywny sygnał”.\n" +
+                        "• Własnej rozdzielczości nie ma na liście: uruchom ponownie sterownik w sekcji „Własne rozdzielczości” albo komputer.\n" +
+                        "• Ikony nie ma w trayu: sprawdź ukryte ikony (strzałka przy zegarze) albo uruchom ResolutionTray.exe ponownie.",
+                        "• Black screen or a bad picture after a change: don't click anything - the previous mode comes back on its own after a few seconds. Esc also reverts.\n" +
+                        "• A resolution only runs at 60 Hz: turn on Always native signal.\n" +
+                        "• A custom resolution is missing from the list: restart the driver in Custom resolutions, or restart the computer.\n" +
+                        "• The icon is not in the tray: check hidden icons (the arrow next to the clock) or run ResolutionTray.exe again."),
+                    null));
+        }
+
+        // ================================================================== Ekran: własne rozdzielczości
+
+        private Control BuildCustomPage()
         {
             Palette p = Theme.Current;
             Panel panel = new Panel();
@@ -601,13 +906,20 @@ namespace ResolutionTray
             infoCard.BorderColor = nv ? Theme.Blend(p.AccentSoft, p.Accent, 0.35f) : p.Border;
             infoCard.Padding = new Padding(S(18), S(14), S(18), S(14));
             string text = nv
-                ? "Sterownik NVIDIA przyjmuje tylko rozdzielczości ze swojej listy trybów. Tutaj dopisujesz do niej własne. " +
-                  "Kliknij „Zapisz w sterowniku”: Windows zapyta o uprawnienia administratora, a nowe rozdzielczości pojawią się " +
-                  "po ponownym uruchomieniu sterownika (ekran zgaśnie na kilka sekund) albo komputera.\n\n" +
-                  "Przy włączonej opcji „Zawsze natywny sygnał” monitor dostaje cały czas " + native + ", a karta skaluje obraz " +
-                  "do wybranej rozdzielczości pulpitu. Dzięki temu każda rozdzielczość, także własna, działa z pełnym odświeżaniem."
-                : "Własne rozdzielczości są na razie dostępne tylko na kartach NVIDIA. Na tym komputerze nie znaleziono sterownika NVIDIA " +
-                  "z listą trybów (NV_Modes).";
+                ? L.T("Sterownik NVIDIA przyjmuje tylko rozdzielczości ze swojej listy trybów. Tutaj dopisujesz do niej własne. " +
+                      "Kliknij „Zapisz w sterowniku”: Windows zapyta o uprawnienia administratora, a nowe rozdzielczości pojawią się " +
+                      "po ponownym uruchomieniu sterownika (ekran zgaśnie na kilka sekund) albo komputera.\n\n" +
+                      "Przy włączonej opcji „Zawsze natywny sygnał” monitor dostaje cały czas " + native + ", a karta skaluje obraz " +
+                      "do wybranej rozdzielczości pulpitu. Dzięki temu każda rozdzielczość, także własna, działa z pełnym odświeżaniem.",
+                      "The NVIDIA driver only accepts resolutions from its own mode list. Here you add your own to it. " +
+                      "Click Save to driver: Windows asks for administrator rights, and the new resolutions appear " +
+                      "after the driver restarts (the screen goes black for a few seconds) or after a computer restart.\n\n" +
+                      "With Always native signal on, the monitor keeps receiving " + native + " and the graphics card scales the image " +
+                      "to the chosen desktop resolution. That way every resolution, including custom ones, runs at the full refresh rate.")
+                : L.T("Własne rozdzielczości są na razie dostępne tylko na kartach NVIDIA. Na tym komputerze nie znaleziono sterownika NVIDIA " +
+                      "z listą trybów (NV_Modes).",
+                      "Custom resolutions are currently available only on NVIDIA cards. No NVIDIA driver with a mode list (NV_Modes) " +
+                      "was found on this computer.");
             TextBlock tb = new TextBlock(text, Theme.UiFont(9.5f), p.Text);
             tb.Dock = DockStyle.Top;
             tb.SizeChanged += delegate { infoCard.Height = tb.Height + infoCard.Padding.Vertical; };
@@ -627,43 +939,48 @@ namespace ResolutionTray
             Control wHost, hHost;
             _wBox = MakeNumberBox(out wHost);
             _hBox = MakeNumberBox(out hHost);
-            FlatButton add = new FlatButton("Dodaj", true);
+            FlatButton add = new FlatButton(L.T("Dodaj", "Add"), true);
             add.Margin = new Padding(S(6), S(1), S(14), 0);
             add.Click += delegate { AddCustom(); };
-            flow.Controls.Add(FlowLabel("Szerokość", p.TextMuted));
+            flow.Controls.Add(FlowLabel(L.T("Szerokość", "Width"), p.TextMuted));
             flow.Controls.Add(wHost);
             flow.Controls.Add(FlowLabel("\u00D7", p.TextMuted));
-            flow.Controls.Add(FlowLabel("Wysokość", p.TextMuted));
+            flow.Controls.Add(FlowLabel(L.T("Wysokość", "Height"), p.TextMuted));
             flow.Controls.Add(hHost);
             flow.Controls.Add(add);
-            if (maxW > 0) flow.Controls.Add(FlowLabel("maks. " + DisplayMode.Format(maxW, maxH), p.TextMuted));
+            if (maxW > 0) flow.Controls.Add(FlowLabel(L.T("maks. ", "max ") + DisplayMode.Format(maxW, maxH), p.TextMuted));
             addRow.Controls.Add(flow);
 
             Label msg = MakeLabel(_customMessage ?? "", Theme.SemiBold(9.25f), _customMessage != null ? _customMessageColor : p.TextMuted);
             msg.Height = S(30);
             msg.TextAlign = ContentAlignment.MiddleLeft;
 
-            SectionHeader listHdr = new SectionHeader("TWOJE ROZDZIELCZOŚCI", "Kopia zapasowa listy trybów: %LOCALAPPDATA%\\ResolutionTray");
+            SectionHeader listHdr = new SectionHeader(L.T("TWOJE ROZDZIELCZOŚCI", "YOUR RESOLUTIONS"),
+                L.T("Kopia zapasowa listy trybów: %LOCALAPPDATA%\\ResolutionTray", "Mode list backup: %LOCALAPPDATA%\\ResolutionTray"));
             listHdr.Height = S(40);
 
             // --- lista
             RoundedPanel listHost = new RoundedPanel(p.Card);
             listHost.BorderColor = p.Border;
             listHost.Padding = new Padding(S(4));
-            CustomList list = new CustomList();
-            list.Dock = DockStyle.Fill;
-            list.RowAction += OnCustomRowAction;
             List<CustomRow> rows = BuildCustomRows(nv);
-            foreach (CustomRow r in rows) list.Items.Add(r);
             if (rows.Count == 0)
             {
-                Label empty = MakeLabel("Nie dodano jeszcze żadnej rozdzielczości.\nWpisz szerokość i wysokość powyżej, np. 3840 × 1440.",
+                Label empty = MakeLabel(L.T("Nie dodano jeszcze żadnej rozdzielczości.\nWpisz szerokość i wysokość powyżej, np. 3440 × 1440.",
+                                            "No resolutions added yet.\nEnter a width and height above, e.g. 3440 × 1440."),
                     Theme.UiFont(9.75f), p.TextMuted);
                 empty.TextAlign = ContentAlignment.MiddleCenter;
                 empty.Dock = DockStyle.Fill;
                 listHost.Controls.Add(empty);
             }
-            else listHost.Controls.Add(list);
+            else
+            {
+                CustomList list = new CustomList();
+                list.Dock = DockStyle.Fill;
+                list.RowAction += OnCustomRowAction;
+                foreach (CustomRow r in rows) list.Items.Add(r);
+                listHost.Controls.Add(list);
+            }
 
             // --- stopka
             Panel footer = new Panel();
@@ -671,17 +988,18 @@ namespace ResolutionTray
             footer.Height = S(58);
             footer.BackColor = p.Surface;
             footer.Padding = new Padding(0, S(18), 0, 0);
-            Label note = MakeLabel(_working ? "Czekam na zakończenie operacji…" : "", Theme.UiFont(9f), p.TextMuted);
+            Label note = MakeLabel(_working ? L.T("Czekam na zakończenie operacji…", "Waiting for the operation to finish…") : "",
+                Theme.UiFont(9f), p.TextMuted);
             note.TextAlign = ContentAlignment.MiddleLeft;
             note.Dock = DockStyle.Fill;
-            FlatButton save = new FlatButton("Zapisz w sterowniku", true);
+            FlatButton save = new FlatButton(L.T("Zapisz w sterowniku", "Save to driver"), true);
             save.Dock = DockStyle.Right;
             save.Click += delegate { SaveToDriver(); };
             Panel spacer = new Panel();
             spacer.Width = S(8);
             spacer.Dock = DockStyle.Right;
             spacer.BackColor = p.Surface;
-            FlatButton restart = new FlatButton("Uruchom ponownie sterownik", false);
+            FlatButton restart = new FlatButton(L.T("Uruchom ponownie sterownik", "Restart driver"), false);
             restart.Dock = DockStyle.Right;
             restart.Click += delegate { RestartDriver(); };
             footer.Controls.Add(note);
@@ -772,29 +1090,29 @@ namespace ResolutionTray
                 int hz;
                 if (active.TryGetValue(key, out hz))
                 {
-                    r.Status = "Aktywna  \u00B7  do " + hz + " Hz";
+                    r.Status = L.T("Aktywna", "Active") + "  \u00B7  " + L.T("do ", "up to ") + hz + " Hz";
                     r.StatusColor = p.Success;
                 }
                 else if (present.Contains(key))
                 {
-                    r.Status = "Zapisana w sterowniku  \u00B7  uruchom ponownie sterownik";
+                    r.Status = L.T("Zapisana w sterowniku  \u00B7  uruchom ponownie sterownik", "Saved to driver  \u00B7  restart the driver");
                     r.StatusColor = p.Warning;
                 }
                 else
                 {
-                    r.Status = "Niezapisana  \u00B7  kliknij „Zapisz w sterowniku”";
+                    r.Status = L.T("Niezapisana  \u00B7  kliknij „Zapisz w sterowniku”", "Not saved  \u00B7  click Save to driver");
                     r.StatusColor = p.TextMuted;
                 }
-                r.Action = "Usuń";
+                r.IsRemove = true;
                 rows.Add(r);
             }
             foreach (string key in added.Where(a => !desired.Contains(a)))
             {
                 if (!present.Contains(key)) continue; // już usunięta ze sterownika
                 CustomRow r = NewRow(key);
-                r.Status = "Zostanie usunięta ze sterownika po zapisaniu";
+                r.Status = L.T("Zostanie usunięta ze sterownika po zapisaniu", "Will be removed from the driver when you save");
                 r.StatusColor = p.Danger;
-                r.Action = "Przywróć";
+                r.IsRemove = false;
                 rows.Add(r);
             }
             return rows.OrderByDescending(r => r.Width).ThenByDescending(r => r.Height).ToList();
@@ -821,29 +1139,30 @@ namespace ResolutionTray
             int w, h;
             if (!int.TryParse(_wBox.Text, out w) || !int.TryParse(_hBox.Text, out h))
             {
-                SetCustomMessage("Podaj szerokość i wysokość w pikselach.", p.Danger);
+                SetCustomMessage(L.T("Podaj szerokość i wysokość w pikselach.", "Enter a width and height in pixels."), p.Danger);
                 Later(BuildUi);
                 return;
             }
             int maxW = _displays.Count > 0 ? _displays.Max(x => x.Native.Width) : 0;
             int maxH = _displays.Count > 0 ? _displays.Max(x => x.Native.Height) : 0;
             string key = w + "x" + h;
+            string label = DisplayMode.Format(w, h);
             List<string> desired = AppSettings.CustomResolutions;
 
             if (w < 640 || h < 480)
-                SetCustomMessage("Minimalna rozdzielczość to 640 × 480.", p.Danger);
+                SetCustomMessage(L.T("Minimalna rozdzielczość to 640 × 480.", "The minimum resolution is 640 × 480."), p.Danger);
             else if (w > maxW || h > maxH)
-                SetCustomMessage("Rozdzielczość nie może być większa niż natywna (" + DisplayMode.Format(maxW, maxH) +
-                                 "). Karta może obraz tylko pomniejszać.", p.Danger);
+                SetCustomMessage(L.T("Rozdzielczość nie może być większa niż natywna (", "The resolution can't be larger than the native one (") +
+                                 DisplayMode.Format(maxW, maxH) + L.T("). Karta może obraz tylko pomniejszać.", "). The card can only scale the image down."), p.Danger);
             else if (desired.Contains(key))
-                SetCustomMessage(DisplayMode.Format(w, h) + " jest już na liście.", p.Warning);
+                SetCustomMessage(label + L.T(" jest już na liście.", " is already on the list."), p.Warning);
             else if (ActiveModes().ContainsKey(key) && !AppSettings.NvAddedModes.Contains(key))
-                SetCustomMessage(DisplayMode.Format(w, h) + " jest już dostępna w systemie (zakładka „Tryby ekranu”).", p.Warning);
+                SetCustomMessage(label + L.T(" jest już dostępna w systemie (sekcja Monitory).", " is already available (see Displays)."), p.Warning);
             else
             {
                 desired.Add(key);
                 AppSettings.CustomResolutions = desired;
-                SetCustomMessage("Dodano " + DisplayMode.Format(w, h) + ". Kliknij „Zapisz w sterowniku”, aby ją włączyć.", p.Success);
+                SetCustomMessage(L.T("Dodano ", "Added ") + label + L.T(". Kliknij „Zapisz w sterowniku”, aby ją włączyć.", ". Click Save to driver to enable it."), p.Success);
             }
             Later(BuildUi);
         }
@@ -853,18 +1172,19 @@ namespace ResolutionTray
             Palette p = Theme.Current;
             List<string> desired = AppSettings.CustomResolutions;
             string label = DisplayMode.Format(e.Row.Width, e.Row.Height);
-            if (e.Row.Action == "Usuń")
+            if (e.Row.IsRemove)
             {
                 desired.Remove(e.Row.Key);
                 bool inDriver = AppSettings.NvAddedModes.Contains(e.Row.Key);
                 SetCustomMessage(inDriver
-                    ? "Usunięto " + label + " z listy. Kliknij „Zapisz w sterowniku”, aby usunąć ją też ze sterownika."
-                    : "Usunięto " + label + ".", p.TextMuted);
+                    ? L.T("Usunięto ", "Removed ") + label + L.T(" z listy. Kliknij „Zapisz w sterowniku”, aby usunąć ją też ze sterownika.",
+                                                                 " from the list. Click Save to driver to remove it from the driver too.")
+                    : L.T("Usunięto ", "Removed ") + label + ".", p.TextMuted);
             }
             else
             {
                 if (!desired.Contains(e.Row.Key)) desired.Add(e.Row.Key);
-                SetCustomMessage("Przywrócono " + label + ".", p.TextMuted);
+                SetCustomMessage(L.T("Przywrócono ", "Restored ") + label + ".", p.TextMuted);
             }
             AppSettings.CustomResolutions = desired;
             Later(BuildUi);
@@ -882,29 +1202,33 @@ namespace ResolutionTray
 
             if (toAdd.Count == 0 && toRemove.Count == 0)
             {
-                SetCustomMessage("Sterownik ma już aktualną listę. Jeśli rozdzielczości nie widać, uruchom ponownie sterownik.", p.TextMuted);
+                SetCustomMessage(L.T("Sterownik ma już aktualną listę. Jeśli rozdzielczości nie widać, uruchom ponownie sterownik.",
+                                     "The driver already has the current list. If a resolution is missing, restart the driver."), p.TextMuted);
                 Later(BuildUi);
                 return;
             }
 
             List<string> parts = new List<string>();
-            if (toAdd.Count > 0) parts.Add("Dodane zostaną: " + string.Join(", ", toAdd.Select(Pretty)) + ".");
-            if (toRemove.Count > 0) parts.Add("Usunięte zostaną: " + string.Join(", ", toRemove.Select(Pretty)) + ".");
+            if (toAdd.Count > 0) parts.Add(L.T("Dodane zostaną: ", "Will be added: ") + string.Join(", ", toAdd.Select(Pretty)) + ".");
+            if (toRemove.Count > 0) parts.Add(L.T("Usunięte zostaną: ", "Will be removed: ") + string.Join(", ", toRemove.Select(Pretty)) + ".");
             parts.Add("");
-            parts.Add("Windows poprosi o uprawnienia administratora. Nowe tryby zadziałają po ponownym uruchomieniu sterownika: " +
-                      "ekran zgaśnie wtedy na kilka sekund, a otwarte gry mogą się zamknąć.");
+            parts.Add(L.T("Windows poprosi o uprawnienia administratora. Nowe tryby zadziałają po ponownym uruchomieniu sterownika: " +
+                          "ekran zgaśnie wtedy na kilka sekund, a otwarte gry mogą się zamknąć.",
+                          "Windows will ask for administrator rights. The new modes work after the driver restarts: " +
+                          "the screen goes black for a few seconds and open games may close."));
 
-            DialogResult answer = ThemedDialog.Ask(this, "Zapisać zmiany w sterowniku NVIDIA?", string.Join("\n", parts),
-                new DialogButton("Zapisz i uruchom ponownie sterownik", DialogResult.Yes, true),
-                new DialogButton("Tylko zapisz", DialogResult.No, false),
-                new DialogButton("Anuluj", DialogResult.Cancel, false));
+            DialogResult answer = ThemedDialog.Ask(this, L.T("Zapisać zmiany w sterowniku NVIDIA?", "Save changes to the NVIDIA driver?"), string.Join("\n", parts),
+                new DialogButton(L.T("Zapisz i uruchom ponownie sterownik", "Save and restart driver"), DialogResult.Yes, true),
+                new DialogButton(L.T("Tylko zapisz", "Save only"), DialogResult.No, false),
+                new DialogButton(L.T("Anuluj", "Cancel"), DialogResult.Cancel, false));
             if (answer != DialogResult.Yes && answer != DialogResult.No) return;
             bool restart = answer == DialogResult.Yes;
 
             try { NvModes.BackupOnce(BackupPath); }
             catch (Exception ex)
             {
-                SetCustomMessage("Nie udało się zapisać kopii zapasowej (" + ex.Message + "). Nic nie zmieniono.", p.Danger);
+                SetCustomMessage(L.T("Nie udało się zapisać kopii zapasowej (", "Could not save the backup (") + ex.Message +
+                                 L.T("). Nic nie zmieniono.", "). Nothing was changed."), p.Danger);
                 Later(BuildUi);
                 return;
             }
@@ -919,10 +1243,12 @@ namespace ResolutionTray
 
                 if (code == NvModes.ExitOk)
                     SetCustomMessage(restart
-                        ? "Zapisano i ponownie uruchomiono sterownik. Nowe rozdzielczości są w zakładce „Tryby ekranu” i w menu w trayu."
-                        : "Zapisano w sterowniku. Rozdzielczości pojawią się po ponownym uruchomieniu sterownika albo komputera.", p.Success);
+                        ? L.T("Zapisano i ponownie uruchomiono sterownik. Nowe rozdzielczości są w sekcji Monitory i w menu w trayu.",
+                              "Saved and restarted the driver. The new resolutions are in Displays and in the tray menu.")
+                        : L.T("Zapisano w sterowniku. Rozdzielczości pojawią się po ponownym uruchomieniu sterownika albo komputera.",
+                              "Saved to the driver. The resolutions appear after the driver or computer restarts."), p.Success);
                 else if (code == -1223)
-                    SetCustomMessage("Anulowano: nie udzielono uprawnień administratora.", p.TextMuted);
+                    SetCustomMessage(L.T("Anulowano: nie udzielono uprawnień administratora.", "Cancelled: administrator rights were not granted."), p.TextMuted);
                 else
                     SetCustomMessage(NvModes.ExitText(code), code == NvModes.ExitRestartFailed ? p.Warning : p.Danger);
             });
@@ -932,17 +1258,19 @@ namespace ResolutionTray
         {
             if (_working) return;
             Palette p = Theme.Current;
-            DialogResult answer = ThemedDialog.Ask(this, "Uruchomić ponownie sterownik karty?",
-                "Ekran zgaśnie na kilka sekund, a otwarte gry i programy 3D mogą się zamknąć. Windows poprosi o uprawnienia administratora.",
-                new DialogButton("Uruchom ponownie", DialogResult.Yes, true),
-                new DialogButton("Anuluj", DialogResult.Cancel, false));
+            DialogResult answer = ThemedDialog.Ask(this, L.T("Uruchomić ponownie sterownik karty?", "Restart the graphics driver?"),
+                L.T("Ekran zgaśnie na kilka sekund, a otwarte gry i programy 3D mogą się zamknąć. Windows poprosi o uprawnienia administratora.",
+                    "The screen goes black for a few seconds and open games and 3D apps may close. Windows will ask for administrator rights."),
+                new DialogButton(L.T("Uruchom ponownie", "Restart"), DialogResult.Yes, true),
+                new DialogButton(L.T("Anuluj", "Cancel"), DialogResult.Cancel, false));
             if (answer != DialogResult.Yes) return;
 
             RunElevated("--nv-restart", code =>
             {
-                if (code == NvModes.ExitOk) SetCustomMessage("Sterownik został ponownie uruchomiony.", p.Success);
-                else if (code == -1223) SetCustomMessage("Anulowano: nie udzielono uprawnień administratora.", p.TextMuted);
-                else SetCustomMessage("Nie udało się ponownie uruchomić sterownika. Uruchom ponownie komputer.", p.Danger);
+                if (code == NvModes.ExitOk) SetCustomMessage(L.T("Sterownik został ponownie uruchomiony.", "The driver was restarted."), p.Success);
+                else if (code == -1223) SetCustomMessage(L.T("Anulowano: nie udzielono uprawnień administratora.", "Cancelled: administrator rights were not granted."), p.TextMuted);
+                else SetCustomMessage(L.T("Nie udało się ponownie uruchomić sterownika. Uruchom ponownie komputer.",
+                                          "Could not restart the driver. Restart your computer."), p.Danger);
             });
         }
 
@@ -961,7 +1289,7 @@ namespace ResolutionTray
         private void RunElevated(string args, Action<int> done)
         {
             _working = true;
-            SetCustomMessage("Czekam na zgodę administratora…", Theme.Current.TextMuted);
+            SetCustomMessage(L.T("Czekam na zgodę administratora…", "Waiting for administrator approval…"), Theme.Current.TextMuted);
             Later(BuildUi);
 
             ThreadPool.QueueUserWorkItem(delegate

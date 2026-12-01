@@ -17,6 +17,9 @@ namespace ResolutionTray
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            // Bez fokusu: kliknięcie nie przewija panelu do kontrolki.
+            SetStyle(ControlStyles.Selectable, false);
+            TabStop = false;
             Cursor = Cursors.Hand;
             Font = Theme.UiFont(9.75f);
         }
@@ -299,15 +302,15 @@ namespace ResolutionTray
             int badgeW = 0;
             if (Info.IsPrimary)
             {
-                Size bs = TextRenderer.MeasureText(g, "GŁÓWNY", Theme.UiFont(7.5f, FontStyle.Bold), Size.Empty, TextFormatFlags.NoPadding);
+                Size bs = TextRenderer.MeasureText(g, L.T("GŁÓWNY", "PRIMARY"), Theme.UiFont(7.5f, FontStyle.Bold), Size.Empty, TextFormatFlags.NoPadding);
                 badgeW = bs.Width + Theme.S(14);
-                Theme.DrawPill(g, "GŁÓWNY", right - badgeW, Theme.S(24), p.IsDark ? p.Hover : p.Border, p.Text);
+                Theme.DrawPill(g, L.T("GŁÓWNY", "PRIMARY"), right - badgeW, Theme.S(24), p.IsDark ? p.Hover : p.Border, p.Text);
             }
 
             TextRenderer.DrawText(g, Info.MonitorName, Theme.SemiBold(10.5f),
                 new Rectangle(x, Theme.S(12), right - x - badgeW - Theme.S(6), Theme.S(24)), p.Text, fill,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, "Ekran " + Info.Number + " · " + Info.Connection, Theme.UiFont(8.75f),
+            TextRenderer.DrawText(g, L.T("Ekran ", "Display ") + Info.Number + " · " + Info.Connection, Theme.UiFont(8.75f),
                 new Rectangle(x, Theme.S(36), right - x, Theme.S(20)), p.TextMuted, fill,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g, Info.Current.ResolutionText + "  ·  " + Info.Current.Frequency + " Hz", Theme.SemiBold(10f),
@@ -365,13 +368,100 @@ namespace ResolutionTray
         }
     }
 
+    // ---------------------------------------------------------- Nawigacja
+
+    internal enum NavIcon { Displays, Custom, Options, Info, Help }
+
+    // Pozycja menu bocznego w oknie głównym.
+    internal sealed class NavItem : ThemedControl
+    {
+        public readonly NavIcon Icon;
+        private bool _selected;
+
+        public NavItem(string text, NavIcon icon)
+        {
+            Text = text;
+            Icon = icon;
+            Font = Theme.SemiBold(10f);
+            Size = new Size(Theme.S(196), Theme.S(42));
+        }
+
+        public bool Selected
+        {
+            get { return _selected; }
+            set { _selected = value; Invalidate(); }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = Prepare(e);
+            Palette p = Theme.Current;
+            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            Color fill = _selected ? p.AccentSoft : (Hovered ? p.Hover : ParentBack);
+            if (_selected || Hovered) Theme.FillRound(g, fill, r, Theme.S(8));
+            if (_selected)
+                Theme.FillRound(g, p.Accent, new RectangleF(Theme.S(3), Theme.S(11), Theme.S(3), Height - Theme.S(22)), Theme.S(2));
+
+            Color fg = _selected ? (p.IsDark ? p.AccentHover : p.Accent) : p.Text;
+            Color icon = _selected ? fg : p.TextMuted;
+            DrawIcon(g, Icon, new RectangleF(Theme.S(16), (Height - Theme.S(18)) / 2f, Theme.S(18), Theme.S(18)), icon);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(Theme.S(46), 0, Width - Theme.S(50), Height), fg, fill,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        }
+
+        // Proste ikonki wektorowe.
+        public static void DrawIcon(Graphics g, NavIcon icon, RectangleF r, Color c)
+        {
+            using (Pen pen = new Pen(c, Theme.Sf(1.7f)))
+            {
+                pen.StartCap = LineCap.Round; pen.EndCap = LineCap.Round; pen.LineJoin = LineJoin.Round;
+                float x = r.X, y = r.Y, w = r.Width, h = r.Height;
+                switch (icon)
+                {
+                    case NavIcon.Displays:
+                        Theme.DrawRound(g, c, new RectangleF(x, y + h * 0.1f, w, h * 0.62f), Theme.S(2), pen.Width);
+                        g.DrawLine(pen, x + w / 2, y + h * 0.72f, x + w / 2, y + h * 0.88f);
+                        g.DrawLine(pen, x + w * 0.28f, y + h * 0.92f, x + w * 0.72f, y + h * 0.92f);
+                        break;
+                    case NavIcon.Custom:
+                        Theme.DrawRound(g, c, new RectangleF(x + 1, y + 1, w - 2, h - 2), Theme.S(3), pen.Width);
+                        g.DrawLine(pen, x + w / 2, y + h * 0.28f, x + w / 2, y + h * 0.72f);
+                        g.DrawLine(pen, x + w * 0.28f, y + h / 2, x + w * 0.72f, y + h / 2);
+                        break;
+                    case NavIcon.Options:
+                        float cx = x + w / 2, cy = y + h / 2;
+                        for (int i = 0; i < 8; i++)
+                        {
+                            double a = i * Math.PI / 4;
+                            g.DrawLine(pen, cx + (float)Math.Cos(a) * w * 0.32f, cy + (float)Math.Sin(a) * h * 0.32f,
+                                            cx + (float)Math.Cos(a) * w * 0.48f, cy + (float)Math.Sin(a) * h * 0.48f);
+                        }
+                        g.DrawEllipse(pen, cx - w * 0.3f, cy - h * 0.3f, w * 0.6f, h * 0.6f);
+                        g.DrawEllipse(pen, cx - w * 0.11f, cy - h * 0.11f, w * 0.22f, h * 0.22f);
+                        break;
+                    case NavIcon.Info:
+                        g.DrawEllipse(pen, x + 1, y + 1, w - 2, h - 2);
+                        g.DrawLine(pen, x + w / 2, y + h * 0.46f, x + w / 2, y + h * 0.72f);
+                        using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x + w / 2 - Theme.Sf(1.3f), y + h * 0.27f, Theme.Sf(2.6f), Theme.Sf(2.6f));
+                        break;
+                    case NavIcon.Help:
+                        g.DrawEllipse(pen, x + 1, y + 1, w - 2, h - 2);
+                        g.DrawArc(pen, x + w * 0.34f, y + h * 0.22f, w * 0.32f, h * 0.3f, 180, 230);
+                        g.DrawLine(pen, x + w / 2, y + h * 0.52f, x + w / 2, y + h * 0.6f);
+                        using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, x + w / 2 - Theme.Sf(1.3f), y + h * 0.7f, Theme.Sf(2.6f), Theme.Sf(2.6f));
+                        break;
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------- Listy
 
     internal sealed class ModeRow
     {
         public int Width, Height;
         public List<int> Rates = new List<int>();
-        public bool IsCurrent, IsNative, IsCustom;
+        public bool IsCurrent, IsNative, IsCustom, IsFavorite;
         public string Key { get { return Width + "x" + Height; } }
     }
 
@@ -415,10 +505,35 @@ namespace ResolutionTray
                     g.DrawLine(pen, e.Bounds.X + Theme.S(16), e.Bounds.Bottom - 1, e.Bounds.Right - Theme.S(16), e.Bounds.Bottom - 1);
             }
         }
+
+        // Obszar akcji po prawej stronie wiersza (serduszko, "Usuń").
+        protected abstract Rectangle ActionRect(Rectangle rowBounds);
+
+        protected int ActionIndexAt(Point pt)
+        {
+            int i = IndexFromPoint(pt);
+            if (i < 0 || i >= Items.Count) return -1;
+            return ActionRect(GetItemRectangle(i)).Contains(pt) ? i : -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Cursor = ActionIndexAt(e.Location) >= 0 ? Cursors.Hand : Cursors.Default;
+        }
     }
 
     internal sealed class ModeList : ThemedListBox
     {
+        public event EventHandler<ModeRowEventArgs> FavoriteToggled;
+
+        public static Color HeartColor { get { return Theme.Current.IsDark ? Color.FromArgb(0xFF, 0x5C, 0x7A) : Color.FromArgb(0xE1, 0x1D, 0x48); } }
+
+        protected override Rectangle ActionRect(Rectangle b)
+        {
+            return new Rectangle(b.Right - Theme.S(52), b.Y, Theme.S(44), b.Height);
+        }
+
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
             if (e.Index < 0 || e.Index >= Items.Count) return;
@@ -439,15 +554,63 @@ namespace ResolutionTray
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
             int x = b.X + Theme.S(214);
-            if (row.IsCurrent) x += Theme.DrawPill(g, "BIEŻĄCA", x, cy, p.Accent, p.AccentText) + Theme.S(6);
-            if (row.IsNative) x += Theme.DrawPill(g, "NATYWNA", x, cy, p.IsDark ? p.Border : p.Hover, p.Text) + Theme.S(6);
-            if (row.IsCustom) x += Theme.DrawPill(g, "WŁASNA", x, cy, p.IsDark ? Theme.Blend(p.Card, p.Success, 0.35f) : Theme.Blend(Color.White, p.Success, 0.18f), p.IsDark ? Color.White : p.Success) + Theme.S(6);
+            if (row.IsCurrent) x += Theme.DrawPill(g, L.T("BIEŻĄCA", "CURRENT"), x, cy, p.Accent, p.AccentText) + Theme.S(6);
+            if (row.IsNative) x += Theme.DrawPill(g, L.T("NATYWNA", "NATIVE"), x, cy, p.IsDark ? p.Border : p.Hover, p.Text) + Theme.S(6);
+            if (row.IsCustom) x += Theme.DrawPill(g, L.T("WŁASNA", "CUSTOM"), x, cy, p.IsDark ? Theme.Blend(p.Card, p.Success, 0.35f) : Theme.Blend(Color.White, p.Success, 0.18f), p.IsDark ? Color.White : p.Success) + Theme.S(6);
 
+            Rectangle heart = ActionRect(b);
             string rates = string.Join("  ·  ", row.Rates) + " Hz";
             TextRenderer.DrawText(g, rates, Theme.UiFont(9f),
-                new Rectangle(x, b.Y, b.Right - x - Theme.S(18), b.Height), p.TextMuted, back,
+                new Rectangle(x, b.Y, heart.X - x - Theme.S(4), b.Height), p.TextMuted, back,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+
+            float hs = Theme.Sf(18);
+            DrawHeart(g, new RectangleF(heart.X + (heart.Width - hs) / 2, cy - hs / 2, hs, hs), row.IsFavorite,
+                row.IsFavorite ? HeartColor : p.TextMuted);
         }
+
+        public static void DrawHeart(Graphics g, RectangleF r, bool filled, Color color)
+        {
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                float x = r.X, y = r.Y, w = r.Width, h = r.Height;
+                path.AddBezier(x + w / 2, y + h * 0.95f, x + w * 0.1f, y + h * 0.65f, x - w * 0.05f, y + h * 0.3f, x + w * 0.22f, y + h * 0.12f);
+                path.AddBezier(x + w * 0.22f, y + h * 0.12f, x + w * 0.38f, y + h * 0.02f, x + w * 0.5f, y + h * 0.15f, x + w / 2, y + h * 0.27f);
+                path.AddBezier(x + w / 2, y + h * 0.27f, x + w * 0.5f, y + h * 0.15f, x + w * 0.62f, y + h * 0.02f, x + w * 0.78f, y + h * 0.12f);
+                path.AddBezier(x + w * 0.78f, y + h * 0.12f, x + w * 1.05f, y + h * 0.3f, x + w * 0.9f, y + h * 0.65f, x + w / 2, y + h * 0.95f);
+                path.CloseFigure();
+                if (filled)
+                {
+                    using (SolidBrush b = new SolidBrush(color)) g.FillPath(b, path);
+                }
+                else
+                {
+                    using (Pen pen = new Pen(color, Theme.Sf(1.6f))) { pen.LineJoin = LineJoin.Round; g.DrawPath(pen, path); }
+                }
+            }
+            g.SmoothingMode = old;
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button != MouseButtons.Left) return;
+            int i = ActionIndexAt(e.Location);
+            if (i < 0) return;
+            EventHandler<ModeRowEventArgs> h = FavoriteToggled;
+            if (h != null) h(this, new ModeRowEventArgs((ModeRow)Items[i]));
+        }
+
+        // Dwuklik na serduszku nie powinien zmieniać trybu.
+        public bool IsOverAction(Point pt) { return ActionIndexAt(pt) >= 0; }
+    }
+
+    internal sealed class ModeRowEventArgs : EventArgs
+    {
+        public readonly ModeRow Row;
+        public ModeRowEventArgs(ModeRow row) { Row = row; }
     }
 
     internal sealed class CustomRow
@@ -456,12 +619,17 @@ namespace ResolutionTray
         public int Width, Height;
         public string Status;
         public Color StatusColor;
-        public string Action;      // "Usuń" / "Przywróć"
+        public bool IsRemove;      // true: akcja "Usuń", false: "Przywróć"
     }
 
     internal sealed class CustomList : ThemedListBox
     {
         public event EventHandler<RowActionEventArgs> RowAction;
+
+        protected override Rectangle ActionRect(Rectangle b)
+        {
+            return new Rectangle(b.Right - Theme.S(110), b.Y, Theme.S(90), b.Height);
+        }
 
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
@@ -489,31 +657,17 @@ namespace ResolutionTray
                 new Rectangle(sx + Theme.S(16), b.Y, action.X - sx - Theme.S(24), b.Height), row.StatusColor, back,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
 
-            TextRenderer.DrawText(g, row.Action, Theme.SemiBold(9.5f), action,
-                row.Action == "Usuń" ? p.Danger : p.Accent, back,
+            TextRenderer.DrawText(g, row.IsRemove ? L.T("Usuń", "Remove") : L.T("Przywróć", "Restore"), Theme.SemiBold(9.5f), action,
+                row.IsRemove ? p.Danger : p.Accent, back,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        }
-
-        private Rectangle ActionRect(Rectangle b)
-        {
-            return new Rectangle(b.Right - Theme.S(110), b.Y, Theme.S(90), b.Height);
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            base.OnMouseMove(e);
-            int i = IndexFromPoint(e.Location);
-            bool over = i >= 0 && i < Items.Count && ActionRect(GetItemRectangle(i)).Contains(e.Location);
-            Cursor = over ? Cursors.Hand : Cursors.Default;
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
             if (e.Button != MouseButtons.Left) return;
-            int i = IndexFromPoint(e.Location);
-            if (i < 0 || i >= Items.Count) return;
-            if (!ActionRect(GetItemRectangle(i)).Contains(e.Location)) return;
+            int i = ActionIndexAt(e.Location);
+            if (i < 0) return;
             EventHandler<RowActionEventArgs> h = RowAction;
             if (h != null) h(this, new RowActionEventArgs((CustomRow)Items[i]));
         }
