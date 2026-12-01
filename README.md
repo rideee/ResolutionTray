@@ -4,6 +4,9 @@
 
 A small Windows system tray app for changing screen resolution and refresh rate. It keeps your monitor at its full refresh rate at any resolution, lets you switch modes with hotkeys or a favorites overlay, and supports custom resolutions on NVIDIA graphics cards.
 
+<p align="center">
+  <img src="docs/screenshots/en/displays.png" alt="Main window - Displays screen" width="860">
+</p>
 ## Download and install
 
 You don't need to build anything. A ready-to-run `.exe` is attached to every [release](https://github.com/rideee/ResolutionTray/releases/latest).
@@ -62,8 +65,27 @@ The script downloads the latest release, checks its SHA-256 checksum, installs i
 - **Multi-monitor support**.
 - **Single file, no dependencies**: one small `.exe` that runs on any Windows 10/11 out of the box.
 
-## Usage
+## Screenshots
 
+<table>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/en/overlay.png" alt="Favorites overlay" width="820"><br><b>Favorites overlay</b> (Win + `)</td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/en/tray-menu.png" alt="Tray menu" width="260"><br><b>Tray menu</b> with favorites</td>
+    <td align="center" width="50%"><img src="docs/screenshots/en/hotkeys.png" alt="Hotkeys" width="420"><br><b>Hotkeys</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/en/custom-resolutions.png" alt="Custom resolutions" width="420"><br><b>Custom resolutions</b> (NVIDIA only)</td>
+    <td align="center"><img src="docs/screenshots/en/options.png" alt="Options" width="420"><br><b>Options</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/en/displays-light.png" alt="Light theme" width="420"><br><b>Light theme</b></td>
+    <td align="center"><img src="docs/screenshots/en/help.png" alt="Help" width="420"><br><b>Help</b></td>
+  </tr>
+</table>
+
+## Usage
 | Action | Result |
 |---|---|
 | Right-click the tray icon | Menu with resolutions, refresh rates and quick settings |

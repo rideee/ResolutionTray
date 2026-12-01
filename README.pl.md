@@ -4,6 +4,9 @@
 
 Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielczość ekranu i częstotliwość odświeżania. Utrzymuje pełne odświeżanie monitora w każdej rozdzielczości, pozwala przełączać tryby skrótami albo nakładką z ulubionymi i obsługuje własne rozdzielczości na kartach NVIDIA.
 
+<p align="center">
+  <img src="docs/screenshots/pl/displays.png" alt="Okno główne - ekran Monitory" width="860">
+</p>
 ## Pobieranie i instalacja
 
 Nie musisz niczego budować. Gotowy plik `.exe` jest dołączony do każdego [wydania (release)](https://github.com/rideee/ResolutionTray/releases/latest).
@@ -62,8 +65,27 @@ Skrypt pobiera najnowsze wydanie, sprawdza jego sumę kontrolną SHA-256, instal
 - **Kilka monitorów**: obsługiwane.
 - **Jeden plik bez zależności**: mały `.exe`, który działa na każdym Windows 10/11 bez instalowania czegokolwiek.
 
-## Użycie
+## Zrzuty ekranu
 
+<table>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/pl/overlay.png" alt="Nakładka z ulubionymi" width="820"><br><b>Nakładka z ulubionymi</b> (Win + `)</td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/pl/tray-menu.png" alt="Menu w trayu" width="260"><br><b>Menu w trayu</b> z ulubionymi</td>
+    <td align="center" width="50%"><img src="docs/screenshots/pl/hotkeys.png" alt="Skróty klawiszowe" width="420"><br><b>Skróty klawiszowe</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/pl/custom-resolutions.png" alt="Własne rozdzielczości" width="420"><br><b>Własne rozdzielczości</b> (tylko NVIDIA)</td>
+    <td align="center"><img src="docs/screenshots/pl/options.png" alt="Opcje" width="420"><br><b>Opcje</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/pl/displays-light.png" alt="Jasny motyw" width="420"><br><b>Jasny motyw</b></td>
+    <td align="center"><img src="docs/screenshots/pl/help.png" alt="Pomoc" width="420"><br><b>Pomoc</b></td>
+  </tr>
+</table>
+
+## Użycie
 | Akcja | Działanie |
 |---|---|
 | Prawy klik na ikonę w trayu | Menu z rozdzielczościami, odświeżaniem i szybkimi ustawieniami |
