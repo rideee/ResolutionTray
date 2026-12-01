@@ -28,11 +28,17 @@ A small Windows system tray app for changing screen resolution and refresh rate.
 | Double-click the tray icon | Opens the main window |
 | Run the `.exe` again | Opens the window of the copy that is already running |
 
+## Always native signal (GPU scaling)
+
+This option is on by default. When it's on, the monitor always receives its native signal (e.g. 5120×1440 @ 240 Hz) and only the desktop resolution changes. The graphics card scales the image, so every resolution runs at the full refresh rate, including ones the monitor itself would only accept at 60 Hz. Games and the desktop render at the resolution you picked.
+
+How it works: the app uses the Windows DisplayConfig API (`SetDisplayConfig`). It changes only the source mode (the desktop) and keeps the target mode (the signal sent to the monitor) at the native timing, with GPU scaling. Windows Settings does the same thing internally.
+
+You can choose how the image is scaled: **keep aspect ratio** (black bars), **stretch**, or **center** (no scaling). The main window shows both the desktop resolution and the actual signal sent to the monitor.
+
 ## How custom resolutions work
 
-The NVIDIA driver keeps a list of resolutions it offers with GPU scaling in the registry (the `NV_Modes` value in the graphics card's key). In these modes the monitor keeps receiving its native signal (e.g. 5120×1440 @ 240 Hz) and the graphics card scales the image. That's why every mode on the list runs at the full refresh rate.
-
-ResolutionTray adds your resolutions to this list:
+The NVIDIA driver only accepts desktop resolutions from its own list of modes, which it keeps in the registry (the `NV_Modes` value in the graphics card's key). ResolutionTray adds your resolutions to this list. Combined with the **always native signal** option, they run at the full refresh rate.
 
 1. Enter a width and height in the **Custom resolutions** tab (Własne rozdzielczości) and click **Add** (Dodaj).
 2. Click **Save to driver** (Zapisz w sterowniku). Windows asks for administrator rights.

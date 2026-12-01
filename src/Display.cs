@@ -59,8 +59,25 @@ namespace ResolutionTray
         public int Number;
         public Rectangle Bounds;
         public int ScalePercent;
-        public double ExactRefresh;    // np. 239,76
+        public double ExactRefresh;    // np. 239,76 (sygnał do monitora)
+        public int SignalWidth;        // rozdzielczość sygnału wysyłanego do monitora
+        public int SignalHeight;
+        public uint Scaling;           // DISPLAYCONFIG_SCALING_*
         public int Orientation;        // 0..3
+
+        // Pulpit ma inną rozdzielczość niż sygnał - obraz skaluje karta graficzna.
+        public bool IsGpuScaled
+        {
+            get { return SignalWidth > 0 && (SignalWidth != Current.Width || SignalHeight != Current.Height); }
+        }
+
+        public string ScalingText
+        {
+            get
+            {
+                return IsGpuScaled ? "Karta graficzna (GPU)" : "Brak (obraz 1:1)";
+            }
+        }
         public int BitsPerPixel;
         public DisplayMode Current;
         public DisplayMode Native;     // największa rozdzielczość z najwyższym odświeżaniem
@@ -92,6 +109,8 @@ namespace ResolutionTray
             public string Name;
             public uint Technology;
             public double Refresh;
+            public int SignalWidth, SignalHeight;
+            public uint Scaling;
         }
 
         public static List<DisplayInfo> GetDisplays()
@@ -117,12 +136,17 @@ namespace ResolutionTray
                         info.MonitorName = string.IsNullOrEmpty(t.Name) ? null : t.Name;
                         info.Connection = TechnologyText(t.Technology);
                         info.ExactRefresh = t.Refresh;
+                        info.SignalWidth = t.SignalWidth;
+                        info.SignalHeight = t.SignalHeight;
+                        info.Scaling = t.Scaling;
                     }
                     if (info.MonitorName == null) info.MonitorName = GetMonitorDeviceString(dd.DeviceName);
                     if (info.Connection == null) info.Connection = "Nieznane";
 
                     FillModeInfo(info);
                     FillScreenInfo(info);
+                    // Częstotliwość bieżącego trybu = faktyczne odświeżanie sygnału (ważne przy skalowaniu GPU).
+                    if (info.ExactRefresh > 0) info.Current.Frequency = (int)Math.Round(info.ExactRefresh);
                     list.Add(info);
                 }
                 dd = NativeMethods.DISPLAY_DEVICE.Create();
@@ -207,8 +231,16 @@ namespace ResolutionTray
 
                     TargetInfo info = new TargetInfo();
                     info.Technology = p.targetInfo.outputTechnology;
+                    info.Scaling = p.targetInfo.scaling;
                     if (p.targetInfo.refreshRate.Denominator != 0)
                         info.Refresh = (double)p.targetInfo.refreshRate.Numerator / p.targetInfo.refreshRate.Denominator;
+                    uint ti = p.targetInfo.modeInfoIdx;
+                    if (ti < nm && modes[ti].infoType == NativeMethods.DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
+                    {
+                        info.SignalWidth = (int)modes[ti].activeWidth;
+                        info.SignalHeight = (int)modes[ti].activeHeight;
+                        if (modes[ti].VSync > 0) info.Refresh = modes[ti].VSync;
+                    }
 
                     NativeMethods.DISPLAYCONFIG_TARGET_DEVICE_NAME tgt = new NativeMethods.DISPLAYCONFIG_TARGET_DEVICE_NAME();
                     tgt.header.type = NativeMethods.DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
@@ -315,10 +347,81 @@ namespace ResolutionTray
             return NativeMethods.ChangeDisplaySettingsEx(device, ref dm, IntPtr.Zero, NativeMethods.CDS_UPDATEREGISTRY, IntPtr.Zero);
         }
 
+        // ---------------------------------------------------------- Skalowanie GPU (natywny sygnał)
+
+        public const int ERROR_DISPLAY_CONFIG = 9000;
+
+        // Pulpit w rozdzielczości w x h, a do monitora zawsze natywny sygnał (native) z odświeżaniem hz.
+        // Karta graficzna skaluje obraz zgodnie z "scaling" (DISPLAYCONFIG_SCALING_*).
+        // Zwraca 0 albo kod błędu (DISP_CHANGE_* lub Win32 z SetDisplayConfig).
+        public static int ApplyScaled(string device, DisplayMode native, int w, int h, int hz, uint scaling, bool validateOnly)
+        {
+            // Natywna rozdzielczość: zwykła zmiana trybu (ustawia też pulpit z powrotem na natywny).
+            if (w == native.Width && h == native.Height)
+                return validateOnly ? 0 : Apply(device, new DisplayMode(w, h, hz));
+
+            DisplayConfigSnapshot snap = DisplayConfigSnapshot.Capture();
+            if (snap == null) return ERROR_DISPLAY_CONFIG;
+            int pi = snap.FindPath(device);
+            if (pi < 0) return ERROR_DISPLAY_CONFIG;
+
+            // 1. Sygnał do monitora musi być natywny i mieć wybrane odświeżanie.
+            if (!snap.IsSignal(pi, native.Width, native.Height, hz))
+            {
+                if (validateOnly) return 0;
+                int r = Apply(device, new DisplayMode(native.Width, native.Height, hz));
+                if (r != NativeMethods.DISP_CHANGE_SUCCESSFUL) return r;
+                snap = DisplayConfigSnapshot.Capture();
+                if (snap == null) return ERROR_DISPLAY_CONFIG;
+                pi = snap.FindPath(device);
+                if (pi < 0) return ERROR_DISPLAY_CONFIG;
+            }
+            // 2. Zmiana tylko rozdzielczości pulpitu (źródła); sygnał zostaje bez zmian.
+            uint si = snap.Paths[pi].sourceInfo.modeInfoIdx;
+            if (si >= snap.Modes.Length || snap.Modes[si].infoType != NativeMethods.DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE)
+                return ERROR_DISPLAY_CONFIG;
+            snap.Modes[si].sourceWidth = (uint)w;
+            snap.Modes[si].sourceHeight = (uint)h;
+            snap.Paths[pi].targetInfo.scaling = scaling;
+
+            int v = snap.Set(NativeMethods.SDC_USE_SUPPLIED_DISPLAY_CONFIG | NativeMethods.SDC_VALIDATE);
+            if (v != 0 || validateOnly) return v;
+            return snap.Set(NativeMethods.SDC_USE_SUPPLIED_DISPLAY_CONFIG | NativeMethods.SDC_APPLY |
+                            NativeMethods.SDC_SAVE_TO_DATABASE | NativeMethods.SDC_ALLOW_CHANGES);
+        }
+
+        // Rozdzielczości do wyboru z dostępnymi częstotliwościami.
+        // Ze skalowaniem GPU każda rozdzielczość (do natywnej) ma odświeżanie natywnego trybu.
+        public static List<ResolutionOption> Options(DisplayInfo d, bool gpuScaling)
+        {
+            List<int> nativeRates = d.Modes.Where(m => m.SameResolution(d.Native))
+                .Select(m => m.Frequency).Distinct().OrderByDescending(x => x).ToList();
+            List<ResolutionOption> list = new List<ResolutionOption>();
+            foreach (var g in d.Modes.GroupBy(m => m.Key))
+            {
+                DisplayMode first = g.First();
+                if (gpuScaling && (first.Width > d.Native.Width || first.Height > d.Native.Height)) continue;
+                ResolutionOption o = new ResolutionOption();
+                o.Width = first.Width;
+                o.Height = first.Height;
+                o.Rates = gpuScaling && nativeRates.Count > 0
+                    ? nativeRates
+                    : g.Select(m => m.Frequency).Distinct().OrderByDescending(x => x).ToList();
+                list.Add(o);
+            }
+            return list.OrderByDescending(o => o.Width).ThenByDescending(o => o.Height).ToList();
+        }
+
         public static string ErrorText(int code)
         {
             switch (code)
             {
+                case ERROR_DISPLAY_CONFIG: return "Nie udało się odczytać konfiguracji ekranów (DisplayConfig).";
+                case 5: return "Brak dostępu do zmiany konfiguracji ekranu (np. ekran blokady lub sesja zdalna).";
+                case 31: return "Sterownik karty graficznej odrzucił tę konfigurację.";
+                case 50: return "Sterownik nie obsługuje tej rozdzielczości przy natywnym sygnale.";
+                case 87: return "Sterownik nie przyjął tej rozdzielczości przy natywnym sygnale. Dodaj ją w zakładce „Własne rozdzielczości”.";
+                case 1610: return "Nieprawidłowa konfiguracja ekranów.";
                 case 1: return "Wymagany jest restart komputera, aby zastosować zmianę.";
                 case -1: return "Sterownik karty graficznej nie zastosował trybu.";
                 case -2: return "Ten tryb nie jest obsługiwany przez ekran.";
@@ -328,6 +431,78 @@ namespace ResolutionTray
                 case -6: return "Karta graficzna jest zajęta (np. przez grę pełnoekranową).";
                 default: return "Nieznany błąd (kod " + code + ").";
             }
+        }
+    }
+}
+
+namespace ResolutionTray
+{
+    internal sealed class ResolutionOption
+    {
+        public int Width, Height;
+        public List<int> Rates = new List<int>();
+        public string Key { get { return Width + "x" + Height; } }
+    }
+
+    // Pełna konfiguracja ekranów (QueryDisplayConfig) - do zmiany i do dokładnego przywrócenia.
+    internal sealed class DisplayConfigSnapshot
+    {
+        public NativeMethods.DISPLAYCONFIG_PATH_INFO[] Paths;
+        public NativeMethods.DISPLAYCONFIG_MODE_INFO[] Modes;
+
+        public static DisplayConfigSnapshot Capture()
+        {
+            try
+            {
+                uint np, nm;
+                if (NativeMethods.GetDisplayConfigBufferSizes(NativeMethods.QDC_ONLY_ACTIVE_PATHS, out np, out nm) != 0) return null;
+                NativeMethods.DISPLAYCONFIG_PATH_INFO[] paths = new NativeMethods.DISPLAYCONFIG_PATH_INFO[np];
+                NativeMethods.DISPLAYCONFIG_MODE_INFO[] modes = new NativeMethods.DISPLAYCONFIG_MODE_INFO[nm];
+                if (NativeMethods.QueryDisplayConfig(NativeMethods.QDC_ONLY_ACTIVE_PATHS, ref np, paths, ref nm, modes, IntPtr.Zero) != 0) return null;
+                if (paths.Length != np) Array.Resize(ref paths, (int)np);
+                if (modes.Length != nm) Array.Resize(ref modes, (int)nm);
+                DisplayConfigSnapshot s = new DisplayConfigSnapshot();
+                s.Paths = paths;
+                s.Modes = modes;
+                return s;
+            }
+            catch { return null; }
+        }
+
+        public int FindPath(string gdiDeviceName)
+        {
+            for (int i = 0; i < Paths.Length; i++)
+            {
+                NativeMethods.DISPLAYCONFIG_SOURCE_DEVICE_NAME src = new NativeMethods.DISPLAYCONFIG_SOURCE_DEVICE_NAME();
+                src.header.type = NativeMethods.DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+                src.header.size = (uint)Marshal.SizeOf(typeof(NativeMethods.DISPLAYCONFIG_SOURCE_DEVICE_NAME));
+                src.header.adapterId = Paths[i].sourceInfo.adapterId;
+                src.header.id = Paths[i].sourceInfo.id;
+                if (NativeMethods.DisplayConfigGetDeviceInfo(ref src) == 0 &&
+                    string.Equals(src.viewGdiDeviceName, gdiDeviceName, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return -1;
+        }
+
+        // Czy ścieżka wysyła do monitora sygnał w x h z odświeżaniem hz (po zaokrągleniu).
+        public bool IsSignal(int pathIndex, int w, int h, int hz)
+        {
+            uint ti = Paths[pathIndex].targetInfo.modeInfoIdx;
+            if (ti >= Modes.Length || Modes[ti].infoType != NativeMethods.DISPLAYCONFIG_MODE_INFO_TYPE_TARGET) return false;
+            NativeMethods.DISPLAYCONFIG_MODE_INFO t = Modes[ti];
+            return t.activeWidth == w && t.activeHeight == h && (int)Math.Round(t.VSync) == hz;
+        }
+
+        public int Set(uint flags)
+        {
+            return NativeMethods.SetDisplayConfig((uint)Paths.Length, Paths, (uint)Modes.Length, Modes, flags);
+        }
+
+        public int Restore()
+        {
+            return Set(NativeMethods.SDC_USE_SUPPLIED_DISPLAY_CONFIG | NativeMethods.SDC_APPLY |
+                       NativeMethods.SDC_SAVE_TO_DATABASE | NativeMethods.SDC_ALLOW_CHANGES);
         }
     }
 }

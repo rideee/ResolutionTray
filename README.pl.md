@@ -26,11 +26,17 @@ Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielcz
 | Dwuklik na ikonę w trayu | Otwiera okno główne |
 | Ponowne uruchomienie `.exe` | Otwiera okno już działającej kopii |
 
+## Zawsze natywny sygnał (skalowanie GPU)
+
+Ta opcja jest domyślnie włączona. Gdy jest włączona, monitor zawsze dostaje swój natywny sygnał (np. 5120×1440 @ 240 Hz), a zmienia się tylko rozdzielczość pulpitu. Obraz skaluje karta graficzna, więc każda rozdzielczość działa z pełnym odświeżaniem, także taka, którą sam monitor przyjąłby tylko w 60 Hz. Gry i pulpit renderują się w wybranej rozdzielczości.
+
+Jak to działa: aplikacja używa API DisplayConfig w Windows (`SetDisplayConfig`). Zmienia tylko tryb źródła (pulpit), a tryb celu (sygnał do monitora) zostawia w natywnym taktowaniu ze skalowaniem na GPU. Ustawienia Windows robią to samo.
+
+Możesz wybrać sposób skalowania: **z zachowaniem proporcji** (czarne pasy), **rozciągnięty** albo **wyśrodkowany** (bez skalowania). Okno główne pokazuje zarówno rozdzielczość pulpitu, jak i faktyczny sygnał wysyłany do monitora.
+
 ## Jak działają własne rozdzielczości
 
-Sterownik NVIDIA trzyma w rejestrze (wartość `NV_Modes` w kluczu karty graficznej) listę rozdzielczości, które udostępnia ze skalowaniem przez GPU. W takich trybach monitor dalej dostaje swój natywny sygnał (np. 5120×1440 @ 240 Hz), a karta przeskalowuje obraz. Dlatego każdy tryb z tej listy ma pełne odświeżanie.
-
-ResolutionTray dopisuje Twoje rozdzielczości do tej listy:
+Sterownik NVIDIA przyjmuje tylko rozdzielczości pulpitu ze swojej listy trybów, którą trzyma w rejestrze (wartość `NV_Modes` w kluczu karty graficznej). ResolutionTray dopisuje Twoje rozdzielczości do tej listy. Razem z opcją **Zawsze natywny sygnał** działają one z pełnym odświeżaniem.
 
 1. W zakładce **Własne rozdzielczości** wpisz szerokość i wysokość, a potem kliknij **Dodaj**.
 2. Kliknij **Zapisz w sterowniku**. Windows poprosi o uprawnienia administratora.

@@ -48,6 +48,24 @@ namespace ResolutionTray
             set { Write("Initialized", value ? 1 : 0, RegistryValueKind.DWord); }
         }
 
+        // Zawsze wysyłaj do monitora natywny sygnał, a rozdzielczość pulpitu skaluj na GPU.
+        public static bool GpuScaling
+        {
+            get { return ReadInt("GpuScaling", 1) != 0; }
+            set { Write("GpuScaling", value ? 1 : 0, RegistryValueKind.DWord); }
+        }
+
+        // DISPLAYCONFIG_SCALING_*: 4 = z zachowaniem proporcji, 3 = rozciągnięty, 2 = wyśrodkowany.
+        public static uint ScalingMode
+        {
+            get
+            {
+                int v = ReadInt("ScalingMode", 4);
+                return v == 2 || v == 3 || v == 4 ? (uint)v : 4u;
+            }
+            set { Write("ScalingMode", (int)value, RegistryValueKind.DWord); }
+        }
+
         public static ThemeMode Theme
         {
             get

@@ -182,16 +182,24 @@ namespace ResolutionTray
     {
         private static bool _busy;
 
-        public static bool Change(IWin32Window owner, string device, DisplayMode target)
+        // force: zastosuj ponownie nawet ten sam tryb (np. po zmianie sposobu skalowania).
+        public static bool Change(IWin32Window owner, DisplayInfo display, int width, int height, int hz, bool force = false)
         {
-            if (_busy) return false;
-            DisplayMode previous = DisplayManager.GetCurrentMode(device);
-            if (previous.SameAs(target)) return false;
+            if (_busy || display == null) return false;
+            string device = display.DeviceName;
+            DisplayMode previous = display.Current;
+            DisplayMode target = new DisplayMode(width, height, hz);
+            bool gpu = AppSettings.GpuScaling;
+            if (previous.SameAs(target) && !force) return false;
 
             _busy = true;
             try
             {
-                int result = DisplayManager.Apply(device, target);
+                // Zapis całej konfiguracji - pozwala dokładnie wrócić do poprzedniego stanu.
+                DisplayConfigSnapshot snapshot = DisplayConfigSnapshot.Capture();
+                int result = gpu
+                    ? DisplayManager.ApplyScaled(device, display.Native, width, height, hz, AppSettings.ScalingMode, false)
+                    : DisplayManager.Apply(device, target);
                 if (result == NativeMethods.DISP_CHANGE_RESTART)
                 {
                     ThemedDialog.Info(owner, "Wymagany restart", DisplayManager.ErrorText(result));
@@ -206,9 +214,12 @@ namespace ResolutionTray
 
                 if (AppSettings.AskConfirmation)
                 {
+                    string info = "Nowy tryb: " + target.FullText;
+                    if (gpu && !target.SameResolution(display.Native))
+                        info += "\nMonitor dostaje natywny sygnał " + display.Native.ResolutionText + " @ " + hz + " Hz, obraz skaluje karta graficzna.";
                     DialogResult answer = ThemedDialog.AskWithCountdown(owner,
                         "Zachować te ustawienia ekranu?",
-                        "Nowy tryb: " + target.FullText,
+                        info,
                         "Poprzedni tryb ({0}) wróci za {1} s.".Replace("{0}", previous.FullText).Replace("{1}", "{0}"),
                         15, DialogResult.Cancel,
                         new DialogButton("Zachowaj", DialogResult.OK, true),
@@ -216,7 +227,7 @@ namespace ResolutionTray
 
                     if (answer != DialogResult.OK)
                     {
-                        int back = DisplayManager.Apply(device, previous);
+                        int back = snapshot != null ? snapshot.Restore() : DisplayManager.Apply(device, previous);
                         if (back != NativeMethods.DISP_CHANGE_SUCCESSFUL)
                             ThemedDialog.Info(owner, "Nie udało się przywrócić trybu", DisplayManager.ErrorText(back));
                         return false;
@@ -227,6 +238,17 @@ namespace ResolutionTray
             finally
             {
                 _busy = false;
+            }
+        }
+
+        // Nowy sposób skalowania: zapisz i od razu zastosuj na ekranach, które są skalowane przez GPU.
+        public static void SetScaling(IWin32Window owner, uint mode)
+        {
+            AppSettings.ScalingMode = mode;
+            if (!AppSettings.GpuScaling) return;
+            foreach (DisplayInfo d in DisplayManager.GetDisplays())
+            {
+                if (d.IsGpuScaled) Change(owner, d, d.Current.Width, d.Current.Height, d.Current.Frequency, true);
             }
         }
     }

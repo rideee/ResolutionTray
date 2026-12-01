@@ -152,6 +152,18 @@ namespace ResolutionTray
 
             _menu.Items.Add(new ToolStripSeparator());
 
+            ToolStripMenuItem gpuItem = Item("Zawsze natywny sygnał (skalowanie GPU)", delegate { AppSettings.GpuScaling = !AppSettings.GpuScaling; });
+            gpuItem.Checked = AppSettings.GpuScaling;
+            _menu.Items.Add(gpuItem);
+
+            ToolStripMenuItem scaling = Item("Skalowanie obrazu", null);
+            PrepareDropDown(scaling);
+            AddScalingItem(scaling, "Z zachowaniem proporcji", NativeMethods.DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX);
+            AddScalingItem(scaling, "Rozciągnięty", NativeMethods.DISPLAYCONFIG_SCALING_STRETCHED);
+            AddScalingItem(scaling, "Wyśrodkowany (bez skalowania)", NativeMethods.DISPLAYCONFIG_SCALING_CENTERED);
+            scaling.Enabled = AppSettings.GpuScaling;
+            _menu.Items.Add(scaling);
+
             ToolStripMenuItem confirm = Item("Pytaj o potwierdzenie zmian", delegate { AppSettings.AskConfirmation = !AppSettings.AskConfirmation; });
             confirm.Checked = AppSettings.AskConfirmation;
             _menu.Items.Add(confirm);
@@ -182,6 +194,13 @@ namespace ResolutionTray
             _menu.ResumeLayout();
         }
 
+        private static void AddScalingItem(ToolStripMenuItem parent, string text, uint mode)
+        {
+            ToolStripMenuItem item = Item(text, delegate { ModeChanger.SetScaling(null, mode); });
+            item.Checked = AppSettings.ScalingMode == mode;
+            parent.DropDownItems.Add(item);
+        }
+
         private static void AddThemeItem(ToolStripMenuItem parent, string text, ThemeMode mode)
         {
             ToolStripMenuItem item = Item(text, delegate { Theme.SetMode(mode); });
@@ -191,49 +210,50 @@ namespace ResolutionTray
 
         private void AddDisplayItems(ToolStripItemCollection items, DisplayInfo display, HashSet<string> custom)
         {
-            string device = display != null ? display.DeviceName : null;
-            DisplayMode current = display != null ? display.Current : DisplayManager.GetCurrentMode(null);
-            List<DisplayMode> modes = display != null ? display.Modes : DisplayManager.GetModes(null);
+            if (display == null)
+            {
+                items.Add(new ToolStripLabel("Nie wykryto monitora"));
+                return;
+            }
+            DisplayMode current = display.Current;
+            bool gpu = AppSettings.GpuScaling;
+            List<ResolutionOption> options = DisplayManager.Options(display, gpu);
 
-            ToolStripLabel header = new ToolStripLabel("ROZDZIELCZOŚĆ");
+            ToolStripLabel header = new ToolStripLabel(gpu
+                ? "ROZDZIELCZOŚĆ  ·  sygnał " + display.Native.ResolutionText
+                : "ROZDZIELCZOŚĆ");
             header.Font = Theme.UiFont(8.25f, FontStyle.Bold);
             header.Padding = new Padding(0, Theme.S(2), 0, Theme.S(2));
             items.Add(header);
 
-            var groups = modes
-                .GroupBy(m => new { m.Width, m.Height })
-                .OrderByDescending(g => g.Key.Width)
-                .ThenByDescending(g => g.Key.Height);
-
-            foreach (var g in groups)
+            foreach (ResolutionOption o in options)
             {
-                List<DisplayMode> rates = g.ToList();
-                DisplayMode first = rates[0];
-                string label = first.ResolutionText + (custom.Contains(first.Key) ? "   · własna" : "");
+                string label = DisplayMode.Format(o.Width, o.Height) + (custom.Contains(o.Key) ? "   · własna" : "");
                 ToolStripMenuItem item = Item(label, null);
-                bool isCurrent = first.SameResolution(current);
+                bool isCurrent = o.Width == current.Width && o.Height == current.Height;
                 item.Checked = isCurrent;
                 if (isCurrent) item.Font = Theme.UiFont(9.75f, FontStyle.Bold);
 
                 // Zachowaj bieżące odświeżanie, jeśli dostępne; w przeciwnym razie najwyższe.
-                DisplayMode target = rates.Any(r => r.Frequency == current.Frequency)
-                    ? rates.First(r => r.Frequency == current.Frequency)
-                    : rates.OrderByDescending(r => r.Frequency).First();
-                item.Click += delegate { ModeChanger.Change(null, device, target); UpdateTooltip(); };
+                int hz = o.Rates.Contains(current.Frequency) ? current.Frequency : o.Rates.Max();
+                int w = o.Width, h = o.Height;
+                item.Click += delegate { ModeChanger.Change(null, display, w, h, hz); UpdateTooltip(); };
                 items.Add(item);
             }
 
             items.Add(new ToolStripSeparator());
 
+            ResolutionOption cur = options.FirstOrDefault(o => o.Width == current.Width && o.Height == current.Height);
+            List<int> rates = cur != null ? cur.Rates : new List<int> { current.Frequency };
             ToolStripMenuItem hzMenu = Item("Odświeżanie: " + current.Frequency + " Hz", null);
             PrepareDropDown(hzMenu);
-            foreach (DisplayMode m in modes.Where(x => x.SameResolution(current)).OrderByDescending(x => x.Frequency))
+            foreach (int rate in rates)
             {
-                DisplayMode target = m;
-                ToolStripMenuItem hz = Item(m.Frequency + " Hz", delegate { ModeChanger.Change(null, device, target); UpdateTooltip(); });
-                hz.Checked = m.Frequency == current.Frequency;
-                if (hz.Checked) hz.Font = Theme.UiFont(9.75f, FontStyle.Bold);
-                hzMenu.DropDownItems.Add(hz);
+                int r = rate;
+                ToolStripMenuItem hzItem = Item(rate + " Hz", delegate { ModeChanger.Change(null, display, current.Width, current.Height, r); UpdateTooltip(); });
+                hzItem.Checked = rate == current.Frequency;
+                if (hzItem.Checked) hzItem.Font = Theme.UiFont(9.75f, FontStyle.Bold);
+                hzMenu.DropDownItems.Add(hzItem);
             }
             items.Add(hzMenu);
         }

@@ -256,7 +256,7 @@ namespace ResolutionTray
             int w = S(288), pad = S(16);
             RoundedPanel card = new RoundedPanel(p.Card);
             card.BorderColor = p.Border;
-            card.Size = new Size(w, S(252));
+            card.Size = new Size(w, S(380));
             card.Margin = new Padding(0);
 
             Label themeLbl = MakeLabel("Motyw", Theme.SemiBold(9.75f), p.Text);
@@ -278,9 +278,40 @@ namespace ResolutionTray
                 card.Controls.Add(chip);
             }
 
-            AddToggleRow(card, S(92), "Pytaj o potwierdzenie zmian", "Bez odpowiedzi tryb wraca po 15 s",
+            AddToggleRow(card, S(92), "Zawsze natywny sygnał", "Skalowanie na GPU, pełne odświeżanie",
+                AppSettings.GpuScaling, v => { AppSettings.GpuScaling = v; _rowKey = null; Later(BuildUi); });
+
+            Label scLbl = MakeLabel("Skalowanie obrazu", Theme.SemiBold(9.75f), p.Text);
+            scLbl.SetBounds(pad, S(148), w - 2 * pad, S(22));
+            card.Controls.Add(scLbl);
+            string[] scNames = { "Proporcje", "Rozciągnij", "Środek" };
+            uint[] scModes = { NativeMethods.DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX, NativeMethods.DISPLAYCONFIG_SCALING_STRETCHED,
+                               NativeMethods.DISPLAYCONFIG_SCALING_CENTERED };
+            for (int i = 0; i < 3; i++)
+            {
+                Chip chip = new Chip(scNames[i], scModes[i]);
+                chip.Font = Theme.SemiBold(9f);
+                chip.SetBounds(pad + i * (chipW + gap), S(176), chipW, S(32));
+                chip.Selected = AppSettings.ScalingMode == scModes[i];
+                chip.Enabled = AppSettings.GpuScaling;
+                uint m = scModes[i];
+                chip.Click += delegate
+                {
+                    if (AppSettings.ScalingMode == m) return;
+                    Later(delegate
+                    {
+                        _changing = true;
+                        try { ModeChanger.SetScaling(this, m); }
+                        finally { _changing = false; }
+                        RefreshAll();
+                    });
+                };
+                card.Controls.Add(chip);
+            }
+
+            AddToggleRow(card, S(222), "Pytaj o potwierdzenie zmian", "Bez odpowiedzi tryb wraca po 15 s",
                 AppSettings.AskConfirmation, v => AppSettings.AskConfirmation = v);
-            AddToggleRow(card, S(148), "Uruchamiaj razem z Windows", "Ikona pojawi się w zasobniku",
+            AddToggleRow(card, S(278), "Uruchamiaj razem z Windows", "Ikona pojawi się w zasobniku",
                 AppSettings.AutoStart, v =>
                 {
                     try { AppSettings.AutoStart = v; }
@@ -288,7 +319,7 @@ namespace ResolutionTray
                 });
 
             LinkText link = new LinkText("Ustawienia ekranu Windows  \u2197");
-            link.Location = new Point(pad, S(212));
+            link.Location = new Point(pad, S(340));
             link.Click += delegate { try { Process.Start("ms-settings:display"); } catch { } };
             card.Controls.Add(link);
             return card;
@@ -370,22 +401,30 @@ namespace ResolutionTray
             InfoPanel info = new InfoPanel();
             info.Title = d.MonitorName;
             info.Subtitle = "Ekran " + d.Number + (d.IsPrimary ? " \u00B7 główny" : "") + " \u00B7 " + d.AdapterName + " \u00B7 " + d.DeviceName.Replace(@"\\.\", "");
-            int resCount = d.ResolutionCount;
-            info.Items.Add(new KeyValuePair<string, string>("Bieżący tryb", d.Current.FullText));
-            info.Items.Add(new KeyValuePair<string, string>("Dokładne odświeżanie",
-                d.ExactRefresh > 0 ? d.ExactRefresh.ToString("0.00", CultureInfo.CurrentCulture) + " Hz" : "\u2014"));
+            bool gpu = AppSettings.GpuScaling;
+            List<ResolutionOption> options = DisplayManager.Options(d, gpu);
+            int resCount = options.Count;
+            string signal = d.SignalWidth > 0
+                ? DisplayMode.Format(d.SignalWidth, d.SignalHeight) + " @ " +
+                  (d.ExactRefresh > 0 ? d.ExactRefresh.ToString("0.00", CultureInfo.CurrentCulture) : d.Current.Frequency.ToString()) + " Hz"
+                : "—";
+            info.Items.Add(new KeyValuePair<string, string>("Rozdzielczość pulpitu",
+                d.Current.ResolutionText + "  ·  " + DisplayMode.Aspect(d.Current.Width, d.Current.Height)));
+            info.Items.Add(new KeyValuePair<string, string>("Sygnał do monitora", signal));
             info.Items.Add(new KeyValuePair<string, string>("Natywna rozdzielczość",
-                d.Native.ResolutionText + "  \u00B7  " + DisplayMode.Aspect(d.Native.Width, d.Native.Height)));
+                d.Native.ResolutionText + "  ·  " + DisplayMode.Aspect(d.Native.Width, d.Native.Height)));
             info.Items.Add(new KeyValuePair<string, string>("Złącze", d.Connection));
-            info.Items.Add(new KeyValuePair<string, string>("Skalowanie", d.ScalePercent + "%"));
-            info.Items.Add(new KeyValuePair<string, string>("Maks. odświeżanie", d.MaxFrequency + " Hz"));
+            info.Items.Add(new KeyValuePair<string, string>("Skalowanie obrazu", d.ScalingText));
+            info.Items.Add(new KeyValuePair<string, string>("Skalowanie Windows (DPI)", d.ScalePercent + "%"));
             info.Items.Add(new KeyValuePair<string, string>("Orientacja", d.OrientationText));
             info.Items.Add(new KeyValuePair<string, string>("Pozycja na pulpicie", d.Bounds.X + ", " + d.Bounds.Y));
-            info.Items.Add(new KeyValuePair<string, string>("Dostępne tryby",
-                resCount + " " + Plural(resCount, "rozdzielczość", "rozdzielczości", "rozdzielczości") + "  \u00B7  " +
-                d.Modes.Count + " " + Plural(d.Modes.Count, "tryb", "tryby", "trybów")));
+            info.Items.Add(new KeyValuePair<string, string>("Dostępne rozdzielczości",
+                resCount + " " + Plural(resCount, "rozdzielczość", "rozdzielczości", "rozdzielczości") +
+                (gpu ? "  ·  wszystkie do " + d.MaxFrequency + " Hz" : "")));
 
-            SectionHeader resHdr = new SectionHeader("ROZDZIELCZOŚĆ", "Kliknij dwukrotnie, aby od razu zastosować");
+            SectionHeader resHdr = new SectionHeader("ROZDZIELCZOŚĆ PULPITU",
+                gpu ? "Monitor zawsze dostaje " + d.Native.ResolutionText + "  ·  dwuklik = zastosuj"
+                    : "Kliknij dwukrotnie, aby od razu zastosować");
             resHdr.Height = S(48);
 
             RoundedPanel listHost = new RoundedPanel(p.Card);
@@ -396,17 +435,14 @@ namespace ResolutionTray
             listHost.Controls.Add(_modeList);
 
             HashSet<string> custom = new HashSet<string>(AppSettings.CustomResolutions);
-            var groups = d.Modes.GroupBy(m => m.Key)
-                .Select(g => g.ToList())
-                .OrderByDescending(g => g[0].Width).ThenByDescending(g => g[0].Height);
-            foreach (List<DisplayMode> g in groups)
+            foreach (ResolutionOption o in options)
             {
                 ModeRow row = new ModeRow();
-                row.Width = g[0].Width;
-                row.Height = g[0].Height;
-                row.Rates = g.Select(m => m.Frequency).Distinct().OrderByDescending(x => x).ToList();
-                row.IsCurrent = g[0].SameResolution(d.Current);
-                row.IsNative = g[0].SameResolution(d.Native);
+                row.Width = o.Width;
+                row.Height = o.Height;
+                row.Rates = o.Rates;
+                row.IsCurrent = o.Width == d.Current.Width && o.Height == d.Current.Height;
+                row.IsNative = o.Width == d.Native.Width && o.Height == d.Native.Height;
                 row.IsCustom = custom.Contains(row.Key);
                 _modeList.Items.Add(row);
             }
@@ -517,15 +553,17 @@ namespace ResolutionTray
                 return;
             }
             DisplayMode target = new DisplayMode(row.Width, row.Height, _hz);
+            bool gpu = AppSettings.GpuScaling;
             if (target.SameAs(d.Current))
             {
-                _status.Text = "\u2713  To jest bieżący tryb tego ekranu";
+                _status.Text = "✓  To jest bieżący tryb tego ekranu";
                 _status.ForeColor = p.TextMuted;
                 _apply.Enabled = false;
             }
             else
             {
-                _status.Text = "Zostanie ustawione:  " + target.FullText;
+                _status.Text = "Zostanie ustawione:  " + target.FullText +
+                    (gpu && !target.SameResolution(d.Native) ? "   (sygnał " + d.Native.ResolutionText + " @ " + _hz + " Hz)" : "");
                 _status.ForeColor = p.Text;
                 _apply.Enabled = true;
             }
@@ -536,11 +574,10 @@ namespace ResolutionTray
             ModeRow row = SelectedRow;
             DisplayInfo d = Selected;
             if (row == null || d == null || _changing) return;
-            DisplayMode target = new DisplayMode(row.Width, row.Height, _hz);
-            if (target.SameAs(d.Current)) return;
+            if (_apply != null && !_apply.Enabled) return;
 
             _changing = true;
-            try { ModeChanger.Change(this, d.DeviceName, target); }
+            try { ModeChanger.Change(this, d, row.Width, row.Height, _hz); }
             finally { _changing = false; }
             Later(RefreshAll);
         }
@@ -564,10 +601,11 @@ namespace ResolutionTray
             infoCard.BorderColor = nv ? Theme.Blend(p.AccentSoft, p.Accent, 0.35f) : p.Border;
             infoCard.Padding = new Padding(S(18), S(14), S(18), S(14));
             string text = nv
-                ? "Własne rozdzielczości działają dzięki skalowaniu na karcie graficznej NVIDIA. Monitor cały czas dostaje swój natywny sygnał (" +
-                  native + "), a karta przeskalowuje obraz. Dlatego każda dodana rozdzielczość ma pełne odświeżanie, np. 240 Hz.\n\n" +
-                  "Po dodaniu kliknij „Zapisz w sterowniku”. Windows zapyta o uprawnienia administratora. Nowe rozdzielczości pojawią się " +
-                  "po ponownym uruchomieniu sterownika (ekran zgaśnie na kilka sekund) albo komputera."
+                ? "Sterownik NVIDIA przyjmuje tylko rozdzielczości ze swojej listy trybów. Tutaj dopisujesz do niej własne. " +
+                  "Kliknij „Zapisz w sterowniku”: Windows zapyta o uprawnienia administratora, a nowe rozdzielczości pojawią się " +
+                  "po ponownym uruchomieniu sterownika (ekran zgaśnie na kilka sekund) albo komputera.\n\n" +
+                  "Przy włączonej opcji „Zawsze natywny sygnał” monitor dostaje cały czas " + native + ", a karta skaluje obraz " +
+                  "do wybranej rozdzielczości pulpitu. Dzięki temu każda rozdzielczość, także własna, działa z pełnym odświeżaniem."
                 : "Własne rozdzielczości są na razie dostępne tylko na kartach NVIDIA. Na tym komputerze nie znaleziono sterownika NVIDIA " +
                   "z listą trybów (NV_Modes).";
             TextBlock tb = new TextBlock(text, Theme.UiFont(9.5f), p.Text);
@@ -709,11 +747,12 @@ namespace ResolutionTray
         private Dictionary<string, int> ActiveModes()
         {
             Dictionary<string, int> map = new Dictionary<string, int>();
+            bool gpu = AppSettings.GpuScaling;
             foreach (DisplayInfo d in _displays)
-                foreach (DisplayMode m in d.Modes)
+                foreach (ResolutionOption o in DisplayManager.Options(d, gpu))
                 {
-                    int hz;
-                    if (!map.TryGetValue(m.Key, out hz) || m.Frequency > hz) map[m.Key] = m.Frequency;
+                    int hz, max = o.Rates.Count > 0 ? o.Rates.Max() : 0;
+                    if (!map.TryGetValue(o.Key, out hz) || max > hz) map[o.Key] = max;
                 }
             return map;
         }

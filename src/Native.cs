@@ -140,15 +140,60 @@ namespace ResolutionTray
             public uint flags;
         }
 
-        // 64 bajty: nagłówek + unia (zawartość nie jest potrzebna).
-        [StructLayout(LayoutKind.Sequential)]
+        public const uint DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE = 1;
+        public const uint DISPLAYCONFIG_MODE_INFO_TYPE_TARGET = 2;
+
+        // 64 bajty: nagłówek + unia. Tryb źródła (pulpit) i tryb celu (sygnał do monitora) dzielą offset 16.
+        [StructLayout(LayoutKind.Explicit, Size = 64)]
         public struct DISPLAYCONFIG_MODE_INFO
         {
-            public uint infoType;
-            public uint id;
-            public LUID adapterId;
-            public ulong u0, u1, u2, u3, u4, u5;
+            [FieldOffset(0)] public uint infoType;
+            [FieldOffset(4)] public uint id;
+            [FieldOffset(8)] public LUID adapterId;
+
+            // DISPLAYCONFIG_TARGET_MODE (DISPLAYCONFIG_VIDEO_SIGNAL_INFO)
+            [FieldOffset(16)] public ulong pixelRate;
+            [FieldOffset(24)] public uint hSyncNumerator;
+            [FieldOffset(28)] public uint hSyncDenominator;
+            [FieldOffset(32)] public uint vSyncNumerator;
+            [FieldOffset(36)] public uint vSyncDenominator;
+            [FieldOffset(40)] public uint activeWidth;
+            [FieldOffset(44)] public uint activeHeight;
+            [FieldOffset(48)] public uint totalWidth;
+            [FieldOffset(52)] public uint totalHeight;
+            [FieldOffset(56)] public uint videoStandard;
+            [FieldOffset(60)] public uint scanLineOrdering;
+
+            // DISPLAYCONFIG_SOURCE_MODE
+            [FieldOffset(16)] public uint sourceWidth;
+            [FieldOffset(20)] public uint sourceHeight;
+            [FieldOffset(24)] public uint pixelFormat;
+            [FieldOffset(28)] public int positionX;
+            [FieldOffset(32)] public int positionY;
+
+            public double VSync
+            {
+                get { return vSyncDenominator == 0 ? 0 : (double)vSyncNumerator / vSyncDenominator; }
+            }
         }
+
+        // Skalowanie ścieżki (obraz pulpitu -> sygnał monitora).
+        public const uint DISPLAYCONFIG_SCALING_IDENTITY = 1;
+        public const uint DISPLAYCONFIG_SCALING_CENTERED = 2;
+        public const uint DISPLAYCONFIG_SCALING_STRETCHED = 3;
+        public const uint DISPLAYCONFIG_SCALING_ASPECTRATIOCENTEREDMAX = 4;
+        public const uint DISPLAYCONFIG_SCALING_CUSTOM = 5;
+        public const uint DISPLAYCONFIG_SCALING_PREFERRED = 128;
+
+        public const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x00000020;
+        public const uint SDC_VALIDATE = 0x00000040;
+        public const uint SDC_APPLY = 0x00000080;
+        public const uint SDC_SAVE_TO_DATABASE = 0x00000200;
+        public const uint SDC_ALLOW_CHANGES = 0x00000400;
+
+        [DllImport("user32.dll")]
+        public static extern int SetDisplayConfig(uint numPathArrayElements, [In] DISPLAYCONFIG_PATH_INFO[] pathArray,
+            uint numModeInfoArrayElements, [In] DISPLAYCONFIG_MODE_INFO[] modeInfoArray, uint flags);
 
         [StructLayout(LayoutKind.Sequential)]
         public struct DISPLAYCONFIG_DEVICE_INFO_HEADER
