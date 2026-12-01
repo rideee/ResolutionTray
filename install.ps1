@@ -44,9 +44,11 @@ Write-Host "Rid's Resolution Tray" -ForegroundColor Cyan
 
 # ------------------------------------------------------------------ uninstall
 if ($Uninstall) {
-    Stop-App -All
+    # Only the copy from the install folder - a copy run from elsewhere is left alone.
+    Stop-App
     $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-    if (Get-ItemProperty $run -Name 'ResolutionTray' -ErrorAction SilentlyContinue) {
+    $entry = (Get-ItemProperty $run -Name 'ResolutionTray' -ErrorAction SilentlyContinue).ResolutionTray
+    if ($entry -and $entry.IndexOf($target, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
         Remove-ItemProperty $run -Name 'ResolutionTray'
         Write-Host 'Removed autostart entry.'
     }
