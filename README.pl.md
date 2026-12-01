@@ -4,6 +4,42 @@
 
 Mała aplikacja w zasobniku systemowym Windows (tray), która zmienia rozdzielczość ekranu i częstotliwość odświeżania. Utrzymuje pełne odświeżanie monitora w każdej rozdzielczości, pozwala przełączać tryby skrótami albo nakładką z ulubionymi i obsługuje własne rozdzielczości na kartach NVIDIA.
 
+## Pobieranie i instalacja
+
+Nie musisz niczego budować. Gotowy plik `.exe` jest dołączony do każdego [wydania (release)](https://github.com/rideee/ResolutionTray/releases/latest).
+
+### Sposób 1: jedna komenda (polecany)
+
+Otwórz **PowerShell** (naciśnij Win, wpisz `powershell`, naciśnij Enter), wklej tę linię i naciśnij Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/rideee/ResolutionTray/main/install.ps1 | iex
+```
+
+Skrypt pobiera najnowsze wydanie, sprawdza jego sumę kontrolną SHA-256, instaluje je w `%LOCALAPPDATA%\Programs\ResolutionTray`, dodaje skrót w menu Start i uruchamia aplikację. Nie potrzebuje uprawnień administratora. Ta sama komenda służy też do aktualizacji.
+
+### Sposób 2: ręczne pobranie
+
+1. Otwórz [najnowsze wydanie](https://github.com/rideee/ResolutionTray/releases/latest) i pobierz **`ResolutionTray.exe`** (albo plik `.zip` z tym samym plikiem).
+2. Przenieś go do folderu, w którym zostanie na stałe, np. `%LOCALAPPDATA%\Programs\ResolutionTray`. Aplikacja uruchamia się razem z Windows z tego miejsca, więc nie zostawiaj jej w Pobranych.
+3. Kliknij dwukrotnie `ResolutionTray.exe`.
+4. Jeśli Windows pokaże **„System Windows ochronił ten komputer”**, kliknij **Więcej informacji → Uruchom mimo to**. Ostrzeżenie pojawia się, bo aplikacja nie jest podpisana cyfrowo. Jeśli pobrałeś `.zip`, możesz przed rozpakowaniem kliknąć go prawym przyciskiem → **Właściwości → Odblokuj**.
+
+### Po pierwszym uruchomieniu
+
+- Otworzy się okno główne, a przy zegarze pojawi się ikona monitora. Jeśli jej nie widać, kliknij strzałkę **^** i przeciągnij ikonę na pasek zadań.
+- Aplikacja dodaje się do autostartu Windows i od tej pory uruchamia się po cichu w trayu.
+- Prawy klik na ikonę otwiera menu rozdzielczości, dwuklik otwiera okno, a **Win + `** pokazuje nakładkę z ulubionymi.
+
+### Aktualizacja i odinstalowanie
+
+- **Aktualizacja**: uruchom ponownie komendę instalacji albo zamknij aplikację (**Zamknij** w menu w trayu) i podmień plik `.exe` na nowy.
+- **Odinstalowanie**: patrz sekcja [Odinstalowanie](#odinstalowanie) albo uruchom:
+
+  ```powershell
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/rideee/ResolutionTray/main/install.ps1))) -Uninstall
+  ```
+
 ## Funkcje
 
 - **Menu w trayu** (prawy klik na ikonę): wszystkie rozdzielczości, które zgłasza sterownik karty graficznej, czyli te same co w *Ustawienia → System → Ekran*. Kliknięcie od razu zmienia rozdzielczość, a odświeżanie wybierasz w podmenu.
@@ -70,7 +106,7 @@ Uwagi:
 
 ## Budowanie
 
-Nie potrzebujesz Visual Studio ani .NET SDK. Skrypt używa kompilatora C#, który jest w każdym Windows (.NET Framework 4.x):
+Tylko jeśli chcesz zbudować aplikację samodzielnie - w [wydaniach](https://github.com/rideee/ResolutionTray/releases) jest gotowy `.exe`. Nie potrzebujesz Visual Studio ani .NET SDK. Skrypt używa kompilatora C#, który jest w każdym Windows (.NET Framework 4.x):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
@@ -99,6 +135,7 @@ Wynik to `bin\ResolutionTray.exe`. Możesz go przenieść w dowolne miejsce. Prz
 | `src/Dialogs.cs` | Okna dialogowe i potwierdzanie zmiany trybu |
 | `src/Native.cs` | Deklaracje WinAPI |
 | `build.ps1` | Generuje ikonę i kompiluje aplikację |
+| `install.ps1` | Instalacja, aktualizacja i odinstalowanie najnowszego wydania |
 
 Ustawienia są zapisane w `HKCU\Software\ResolutionTray`. Autostart to wartość w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
@@ -109,3 +146,5 @@ Ustawienia są zapisane w `HKCU\Software\ResolutionTray`. Autostart to wartość
 3. Zamknij aplikację (**Zamknij** w menu w trayu).
 4. Usuń plik `.exe`.
 5. Opcjonalnie usuń klucz rejestru `HKCU\Software\ResolutionTray` i folder `%LOCALAPPDATA%\ResolutionTray`.
+
+Jeśli instalowałeś skryptem, kroki 2-4 wykona `install.ps1 -Uninstall` (patrz [Aktualizacja i odinstalowanie](#aktualizacja-i-odinstalowanie)).

@@ -4,6 +4,42 @@
 
 A small Windows system tray app for changing screen resolution and refresh rate. It keeps your monitor at its full refresh rate at any resolution, lets you switch modes with hotkeys or a favorites overlay, and supports custom resolutions on NVIDIA graphics cards.
 
+## Download and install
+
+You don't need to build anything. A ready-to-run `.exe` is attached to every [release](https://github.com/rideee/ResolutionTray/releases/latest).
+
+### Option 1: one command (recommended)
+
+Open **PowerShell** (press Win, type `powershell`, press Enter), paste this line and press Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/rideee/ResolutionTray/main/install.ps1 | iex
+```
+
+The script downloads the latest release, checks its SHA-256 checksum, installs it to `%LOCALAPPDATA%\Programs\ResolutionTray`, adds a Start menu shortcut and starts the app. It doesn't need administrator rights. Run the same command again to update.
+
+### Option 2: manual download
+
+1. Open the [latest release](https://github.com/rideee/ResolutionTray/releases/latest) and download **`ResolutionTray.exe`** (or the `.zip` with the same file).
+2. Move it to a folder where it can stay, e.g. `%LOCALAPPDATA%\Programs\ResolutionTray`. The app starts with Windows from this location, so don't leave it in Downloads.
+3. Double-click `ResolutionTray.exe`.
+4. If Windows shows **"Windows protected your PC"**, click **More info → Run anyway**. The warning appears because the app isn't digitally signed. If you downloaded the `.zip`, you can also right-click it → **Properties → Unblock** before extracting.
+
+### After the first start
+
+- The main window opens, and a monitor icon appears in the system tray next to the clock. If you don't see it, click the **^** arrow and drag the icon onto the taskbar.
+- The app adds itself to Windows startup and from then on starts quietly in the tray.
+- Right-click the icon for the resolution menu, double-click it to open the window, press **Win + `** for the favorites overlay.
+
+### Update and uninstall
+
+- **Update**: run the install command again, or close the app (**Exit** in the tray menu) and replace the `.exe` with the new one.
+- **Uninstall**: see [Uninstalling](#uninstalling), or run:
+
+  ```powershell
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/rideee/ResolutionTray/main/install.ps1))) -Uninstall
+  ```
+
 ## Features
 
 - **Tray menu** (right-click the icon): every resolution the graphics driver reports, the same ones you see in *Settings → System → Display*. Clicking a resolution applies it right away. Refresh rates are in a submenu.
@@ -70,7 +106,7 @@ Notes:
 
 ## Building
 
-You don't need Visual Studio or the .NET SDK. The build script uses the C# compiler that ships with Windows (.NET Framework 4.x):
+Only if you want to build it yourself - the [releases](https://github.com/rideee/ResolutionTray/releases) have a ready `.exe`. You don't need Visual Studio or the .NET SDK. The build script uses the C# compiler that ships with Windows (.NET Framework 4.x):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
@@ -99,6 +135,7 @@ This produces `bin\ResolutionTray.exe`. You can move it anywhere you like. The n
 | `src/Dialogs.cs` | Dialogs and the confirmation flow for mode changes |
 | `src/Native.cs` | WinAPI declarations |
 | `build.ps1` | Generates the icon and compiles the app |
+| `install.ps1` | Installer, updater and uninstaller for the latest release |
 
 Settings are stored in `HKCU\Software\ResolutionTray`. Autostart is a value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
@@ -109,3 +146,5 @@ Settings are stored in `HKCU\Software\ResolutionTray`. Autostart is a value unde
 3. Close the app (**Exit** in the tray menu).
 4. Delete the `.exe`.
 5. Optionally, delete the `HKCU\Software\ResolutionTray` registry key and the `%LOCALAPPDATA%\ResolutionTray` folder.
+
+If you installed with the script, steps 2-4 are done by `install.ps1 -Uninstall` (see [Update and uninstall](#update-and-uninstall)).
